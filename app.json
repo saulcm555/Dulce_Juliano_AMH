@@ -26,9 +26,6 @@
       "expo-router",
       "@react-native-vector-icons/ionicons",
       "expo-font"
-    ],
-    "experiments": {
-      "typedRoutes": true
-    }
+    ]
   }
 }
