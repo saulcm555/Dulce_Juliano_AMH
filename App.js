@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import MenuInferior from './src/components/MenuInferior';
+import Titulo from './src/components/Titulo';
+import InicioScreens from './src/screens/admin/InicioScreens';
+import LoginScreens from './src/screens/LoginScreens';
+import PedidosScreens from './src/screens/admin/PedidosScreens';
+
+export default function App() {
+  const [usuarioAutenticado, setUsuarioAutenticado] = useState(false);
+  const [pantallaActual, setPantallaActual] = useState('Hoy');
+
+  if (!usuarioAutenticado) {
+    return <LoginScreens onLogin={() => setUsuarioAutenticado(true)} />;
+  }
+
+  let pantalla;
+  if (pantallaActual === 'Hoy') {
+    pantalla = <InicioScreens irAPedidos={() => setPantallaActual('Pedidos')} />;
+  } else if (pantallaActual === 'Pedidos') {
+    pantalla = <PedidosScreens />;
+  } else {
+    pantalla = (
+      <View style={styles.pendiente}>
+        <Titulo texto={pantallaActual} subtitulo="Próximamente" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.contenedor}>
+      <View style={styles.pantalla}>{pantalla}</View>
+      <MenuInferior pantallaActual={pantallaActual} setPantallaActual={setPantallaActual} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  contenedor: {
+    flex: 1,
+    backgroundColor: '#FDF8F5',
+    paddingTop: 48,
+  },
+  pantalla: {
+    flex: 1,
+  },
+  pendiente: {
+    flex: 1,
+    padding: 16,
+  },
+});
