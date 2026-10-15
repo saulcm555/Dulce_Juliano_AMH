@@ -23,7 +23,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "@react-native-vector-icons/ionicons",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

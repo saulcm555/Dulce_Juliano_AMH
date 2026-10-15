@@ -3,13 +3,7 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@nucleo/*": ["./src/nucleo/*"],
-      "@componentes/*": ["./src/componentes/*"],
-      "@modulos/*": ["./src/modulos/*"],
-      "@hooks/*": ["./src/hooks/*"],
-      "@utilidades/*": ["./src/utilidades/*"],
-      "@tipos": ["./src/tipos"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
