@@ -10,7 +10,14 @@ import { Pressable, StyleSheet, Text } from 'react-native';
  */
 export default function BotonPrincipal({ texto, estilo, estiloTexto, alPresionar }) {
   return (
-    <Pressable style={[styles.boton, estilo]} onPress={alPresionar}>
+    <Pressable
+      style={[styles.boton, estilo]}
+      onPress={alPresionar}
+      accessibilityRole="button"
+      accessibilityLabel={texto}
+      accessibilityState={{ disabled: !alPresionar }}
+      disabled={!alPresionar}
+    >
       <Text style={[styles.texto, estiloTexto]}>{texto}</Text>
     </Pressable>
   );
@@ -18,6 +25,7 @@ export default function BotonPrincipal({ texto, estilo, estiloTexto, alPresionar
 
 const styles = StyleSheet.create({
   boton: {
+    minHeight: 48,
     backgroundColor: '#8E3B4D',
     borderRadius: 14,
     paddingVertical: 16,

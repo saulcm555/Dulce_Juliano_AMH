@@ -11,7 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 export default function Titulo({ texto, subtitulo, estilo, estiloTexto }) {
   return (
     <View style={[styles.contenedor, estilo]}>
-      <Text style={[styles.texto, estiloTexto]}>{texto}</Text>
+      <Text accessibilityRole="header" style={[styles.texto, estiloTexto]}>{texto}</Text>
       {subtitulo ? <Text style={styles.subtitulo}>{subtitulo}</Text> : null}
     </View>
   );

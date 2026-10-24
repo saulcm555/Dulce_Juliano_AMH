@@ -9,14 +9,17 @@ export default function Encabezado({ titulo, subtitulo, compacto = false }) {
       <Image
         source={require('../../assets/logorepo.png')}
         style={[styles.logo, compacto && styles.logoCompacto]}
+        accessibilityLabel="Dulce Juliano"
       />
       <View style={styles.textos}>
-        <Text style={[styles.titulo, compacto && styles.tituloCompacto]}>{titulo}</Text>
+        <Text accessibilityRole="header" style={[styles.titulo, compacto && styles.tituloCompacto]}>
+          {titulo}
+        </Text>
         {subtitulo ? (
           <Text style={[styles.subtitulo, compacto && styles.subtituloCompacto]}>{subtitulo}</Text>
         ) : null}
       </View>
-      <View style={[styles.avatar, compacto && styles.avatarCompacto]}>
+      <View style={[styles.avatar, compacto && styles.avatarCompacto]} aria-hidden>
         <Text style={[styles.avatarTexto, compacto && styles.avatarTextoCompacto]}>EI</Text>
       </View>
     </View>
@@ -36,6 +39,7 @@ const styles = StyleSheet.create({
   },
   textos: {
     flex: 1,
+    minWidth: 0,
     marginLeft: 12,
   },
   titulo: {
@@ -62,12 +66,14 @@ const styles = StyleSheet.create({
   filaCompacta: {
     minHeight: 68,
     paddingHorizontal: 20,
+    paddingVertical: 12,
     marginBottom: 0,
   },
   logoCompacto: {
     width: 32,
     height: 32,
     borderRadius: 16,
+    flexShrink: 0,
   },
   tituloCompacto: {
     fontFamily: 'Manrope_700Bold',
@@ -86,6 +92,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     backgroundColor: '#F9E8EC',
+    flexShrink: 0,
   },
   avatarTextoCompacto: {
     fontFamily: 'Manrope_600SemiBold',

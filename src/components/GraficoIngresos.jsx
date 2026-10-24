@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 /**
  * @param {{
@@ -14,34 +14,56 @@ export default function GraficoIngresos({
   nota,
   titulo = 'Ingresos cobrados · USD',
 }) {
+  const { fontScale } = useWindowDimensions();
+  const escala = Math.max(1, fontScale);
   const mayorIngreso = Math.max(1, ...datos.map((ingreso) => ingreso.monto));
+  const anchoColumna = Math.max(
+    30,
+    ...datos.map((ingreso) => Math.max(ingreso.mes.length, `$${ingreso.monto}`.length) * 7)
+  ) * escala;
+  const anchoMinimo = datos.length * anchoColumna + Math.max(0, datos.length - 1) * 12;
+  const descripcion = datos.map((ingreso) => {
+    const seleccionado = ingreso.mes === mesActivo ? ', mes seleccionado' : '';
+    return `${ingreso.mes}: ${ingreso.monto} dólares${seleccionado}`;
+  }).join('. ');
 
   return (
-    <View style={styles.tarjeta}>
+    <View
+      style={styles.tarjeta}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${titulo}. ${descripcion}. ${nota}`}
+    >
       <Text style={styles.titulo}>{titulo}</Text>
-      <View style={styles.grafico}>
-        {datos.map((ingreso) => {
-          const activo = ingreso.mes === mesActivo;
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.contenidoGrafico}
+      >
+        <View style={[styles.grafico, { minWidth: anchoMinimo, height: 136 + 36 * escala }]}>
+          {datos.map((ingreso) => {
+            const activo = ingreso.mes === mesActivo;
 
-          return (
-            <View key={ingreso.mes} style={styles.columna}>
-              <Text style={[styles.valorBarra, activo && styles.textoActivo]}>
-                ${ingreso.monto}
-              </Text>
-              <View
-                style={[
-                  styles.barra,
-                  { height: Math.round((ingreso.monto / mayorIngreso) * 120) },
-                  activo && styles.barraActiva,
-                ]}
-              />
-              <Text style={[styles.etiquetaMes, activo && styles.textoActivo]}>
-                {ingreso.mes}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+            return (
+              <View key={ingreso.mes} style={styles.columna}>
+                <Text style={[styles.valorBarra, activo && styles.textoActivo]}>
+                  ${ingreso.monto}
+                </Text>
+                <View
+                  style={[
+                    styles.barra,
+                    { height: Math.round((ingreso.monto / mayorIngreso) * 120) },
+                    activo && styles.barraActiva,
+                  ]}
+                />
+                <Text style={[styles.etiquetaMes, activo && styles.textoActivo]}>
+                  {ingreso.mes}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
       <Text style={styles.nota}>{nota}</Text>
     </View>
   );
@@ -63,10 +85,13 @@ const styles = StyleSheet.create({
     color: '#38271F',
   },
   grafico: {
-    height: 172,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 12,
+  },
+  contenidoGrafico: {
+    flexGrow: 1,
   },
   columna: {
     flex: 1,

@@ -11,14 +11,21 @@ import { StyleSheet, Text, View } from 'react-native';
  */
 export default function TarjetaCliente({ nombre, telefono, detalle, mostrarFlecha = false }) {
   return (
-    <View style={styles.tarjeta}>
+    <View
+      style={styles.tarjeta}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${nombre}. ${telefono ? `Teléfono: ${telefono}. ` : ''}${detalle}`}
+    >
       <View style={styles.textos}>
         <Text style={styles.nombre}>{nombre}</Text>
         <Text style={styles.detalle}>
           {telefono ? <>{telefono} · {detalle}</> : detalle}
         </Text>
       </View>
-      {mostrarFlecha ? <Ionicons name="chevron-forward" size={20} color="#38271F" /> : null}
+      {mostrarFlecha ? (
+        <Ionicons name="chevron-forward" size={20} color="#38271F" accessible={false} aria-hidden />
+      ) : null}
     </View>
   );
 }

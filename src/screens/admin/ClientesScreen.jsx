@@ -5,7 +5,8 @@ import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFonts } from 'expo-font';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
 import InputTexto from '../../components/InputTexto';
@@ -69,7 +70,10 @@ export default function ClientesScreen() {
   }
 
   return (
-    <View style={styles.pantalla}>
+    <SafeAreaView
+      edges={{ top: 'maximum', left: 'additive', right: 'additive' }}
+      style={styles.pantalla}
+    >
       <Encabezado titulo="Clientes" subtitulo="Encuentra a quien hizo el encargo" compacto />
 
       <ScrollView
@@ -89,9 +93,9 @@ export default function ClientesScreen() {
           />
         </View>
 
-        <Text style={styles.tituloSeccion}>Clientes recientes</Text>
+        <Text accessibilityRole="header" style={styles.tituloSeccion}>Clientes recientes</Text>
 
-        <View style={styles.clientes}>
+        <View style={styles.clientes} accessibilityLiveRegion="polite">
           {clientesVisibles.map((cliente) => (
             <TarjetaCliente
               key={cliente.id}
@@ -111,7 +115,7 @@ export default function ClientesScreen() {
         </View>
 
         <View style={styles.aviso}>
-          <Ionicons name="sync-outline" size={24} color="#38271F" />
+          <Ionicons name="sync-outline" size={24} color="#38271F" accessible={false} aria-hidden />
           <View style={styles.textosAviso}>
             <Text style={styles.tituloAviso}>Un cliente, todos sus pedidos</Text>
             <Text style={styles.descripcionAviso}>
@@ -126,13 +130,14 @@ export default function ClientesScreen() {
           estiloTexto={styles.textoBoton}
         />
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
+    paddingTop: Platform.OS === 'web' ? 48 : 0,
     backgroundColor: '#FFF9F1',
   },
   carga: {

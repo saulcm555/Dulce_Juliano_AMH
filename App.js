@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MenuInferior from './src/components/MenuInferior';
 import Titulo from './src/components/Titulo';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
@@ -11,6 +12,7 @@ import PedidosScreens from './src/screens/admin/PedidosScreens';
 export default function App() {
   const [usuarioAutenticado, setUsuarioAutenticado] = useState(false);
   const [pantallaActual, setPantallaActual] = useState('Hoy');
+  const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
 
   if (!usuarioAutenticado) {
     return <LoginScreens onLogin={() => setUsuarioAutenticado(true)} />;
@@ -34,15 +36,16 @@ export default function App() {
   }
 
   return (
-    <View
-      style={[
-        styles.contenedor,
-        (pantallaActual === 'Clientes' || pantallaActual === 'Finanzas') && styles.contenedorCrema,
-      ]}
-    >
-      <View style={styles.pantalla}>{pantalla}</View>
-      <MenuInferior pantallaActual={pantallaActual} setPantallaActual={setPantallaActual} />
-    </View>
+    <SafeAreaProvider>
+      <View style={[styles.contenedor, pantallaNueva && styles.contenedorCrema]}>
+        <View style={styles.pantalla}>{pantalla}</View>
+        <MenuInferior
+          pantallaActual={pantallaActual}
+          setPantallaActual={setPantallaActual}
+          compacto={pantallaNueva}
+        />
+      </View>
+    </SafeAreaProvider>
   );
 }
 
@@ -57,6 +60,7 @@ const styles = StyleSheet.create({
   },
   contenedorCrema: {
     backgroundColor: '#FFF9F1',
+    paddingTop: 0,
   },
   pendiente: {
     flex: 1,

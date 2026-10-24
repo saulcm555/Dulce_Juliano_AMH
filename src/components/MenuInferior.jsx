@@ -1,32 +1,74 @@
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-const OPCIONES = [
+const OPCIONES = /** @type {const} */ ([
   { nombre: 'Hoy', icono: 'home-outline' },
   { nombre: 'Pedidos', icono: 'clipboard-outline' },
   { nombre: 'Clientes', icono: 'people-outline' },
   { nombre: 'Finanzas', icono: 'bar-chart-outline' },
-];
+]);
 
-export default function MenuInferior({ pantallaActual, setPantallaActual }) {
+/**
+ * @param {{
+ *   pantallaActual: string,
+ *   setPantallaActual: (pantalla: string) => void,
+ *   compacto?: boolean,
+ * }} props
+ */
+export default function MenuInferior({ pantallaActual, setPantallaActual, compacto = false }) {
+  const [fuenteCargada] = useFonts({ Manrope_400Regular });
+  const colorActivo = compacto ? '#933F57' : '#8E3B4D';
+  const colorInactivo = compacto ? '#38271F' : '#3B2A25';
+
   return (
-    <View style={styles.menu}>
+    <SafeAreaView
+      edges={compacto ? ['bottom', 'left', 'right'] : []}
+      style={[styles.menu, compacto && styles.menuCompacto]}
+      accessibilityRole="tablist"
+      accessibilityLabel="Navegación principal"
+    >
       {OPCIONES.map((opcion) => {
         const activo = pantallaActual === opcion.nombre;
-        const color = activo ? '#8E3B4D' : '#3B2A25';
+        const color = activo ? colorActivo : colorInactivo;
 
         return (
           <Pressable
             key={opcion.nombre}
-            style={[styles.boton, activo && styles.botonActivo]}
+            style={[
+              styles.boton,
+              activo && styles.botonActivo,
+              compacto && activo && styles.botonActivoCompacto,
+            ]}
             onPress={() => setPantallaActual(opcion.nombre)}
+            accessibilityRole="tab"
+            accessibilityLabel={opcion.nombre}
+            accessibilityState={{ selected: activo }}
+            aria-selected={activo}
           >
-            <Ionicons name={opcion.icono} size={24} color={color} />
-            <Text style={[styles.texto, { color }]}>{opcion.nombre}</Text>
+            <Ionicons
+              name={opcion.icono}
+              size={compacto ? 20 : 24}
+              color={color}
+              accessible={false}
+              aria-hidden
+            />
+            <Text
+              style={[
+                styles.texto,
+                compacto && styles.textoCompacto,
+                compacto && fuenteCargada && styles.fuenteCompacta,
+                { color },
+              ]}
+            >
+              {opcion.nombre}
+            </Text>
           </Pressable>
         );
       })}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -41,6 +83,8 @@ const styles = StyleSheet.create({
   },
   boton: {
     flex: 1,
+    minWidth: 48,
+    minHeight: 48,
     alignItems: 'center',
     paddingVertical: 8,
     borderRadius: 14,
@@ -51,5 +95,23 @@ const styles = StyleSheet.create({
   texto: {
     fontSize: 12,
     marginTop: 2,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  menuCompacto: {
+    minHeight: 80,
+    alignItems: 'center',
+    backgroundColor: '#FFF9F1',
+    borderTopColor: '#E6DDD2',
+  },
+  botonActivoCompacto: {
+    backgroundColor: '#F9E8EC',
+  },
+  textoCompacto: {
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  fuenteCompacta: {
+    fontFamily: 'Manrope_400Regular',
   },
 });
