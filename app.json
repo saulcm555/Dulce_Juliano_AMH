@@ -25,7 +25,15 @@
     "plugins": [
       "expo-router",
       "@react-native-vector-icons/ionicons",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Dulce Juliano necesita la cámara para fotografiar la referencia de un pastel o un comprobante de pago.",
+          "photosPermission": "Dulce Juliano permite seleccionar una referencia de pastel o un comprobante de pago de tus fotos.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

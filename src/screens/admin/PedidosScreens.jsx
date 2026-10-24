@@ -30,7 +30,8 @@ const PEDIDOS = [
   },
 ];
 
-export default function PedidosScreens() {
+/** @param {{ alRegistrarPedido: () => void }} props */
+export default function PedidosScreens({ alRegistrarPedido }) {
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState('Activos');
 
@@ -60,7 +61,11 @@ export default function PedidosScreens() {
         ))}
       </View>
 
-      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} />
+      <BotonPrincipal
+        texto="+ Registrar pedido"
+        estilo={styles.boton}
+        alPresionar={alRegistrarPedido}
+      />
 
       <Text style={styles.conteo}>{visibles.length} pedidos activos · ordenados por entrega</Text>
 
