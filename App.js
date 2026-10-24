@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import MenuInferior from './src/components/MenuInferior';
 import Titulo from './src/components/Titulo';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
+import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
@@ -22,6 +23,8 @@ export default function App() {
     pantalla = <PedidosScreens />;
   } else if (pantallaActual === 'Clientes') {
     pantalla = <ClientesScreen />;
+  } else if (pantallaActual === 'Finanzas') {
+    pantalla = <FinanzasScreen />;
   } else {
     pantalla = (
       <View style={styles.pendiente}>
@@ -31,7 +34,12 @@ export default function App() {
   }
 
   return (
-    <View style={[styles.contenedor, pantallaActual === 'Clientes' && styles.contenedorClientes]}>
+    <View
+      style={[
+        styles.contenedor,
+        (pantallaActual === 'Clientes' || pantallaActual === 'Finanzas') && styles.contenedorCrema,
+      ]}
+    >
       <View style={styles.pantalla}>{pantalla}</View>
       <MenuInferior pantallaActual={pantallaActual} setPantallaActual={setPantallaActual} />
     </View>
@@ -47,7 +55,7 @@ const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
   },
-  contenedorClientes: {
+  contenedorCrema: {
     backgroundColor: '#FFF9F1',
   },
   pendiente: {
