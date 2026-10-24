@@ -9,6 +9,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
 import InputTexto from '../../components/InputTexto';
+import TarjetaCliente from '../../components/TarjetaCliente';
 
 const CLIENTES_DE_MUESTRA = [
   {
@@ -92,26 +93,20 @@ export default function ClientesScreen() {
 
         <View style={styles.clientes}>
           {clientesVisibles.map((cliente) => (
-            <View key={cliente.id} style={styles.tarjeta}>
-              <View style={styles.textosCliente}>
-                <Text style={styles.nombre}>{cliente.nombreCompleto}</Text>
-                <Text style={styles.detalle}>
-                  {cliente.telefonoVisible} · {cliente.detalle}
-                </Text>
-              </View>
-              {cliente.mostrarFlecha ? (
-                <Ionicons name="chevron-forward" size={20} color="#38271F" />
-              ) : null}
-            </View>
+            <TarjetaCliente
+              key={cliente.id}
+              nombre={cliente.nombreCompleto}
+              telefono={cliente.telefonoVisible}
+              detalle={cliente.detalle}
+              mostrarFlecha={cliente.mostrarFlecha}
+            />
           ))}
 
           {clientesVisibles.length === 0 ? (
-            <View style={styles.tarjeta}>
-              <View style={styles.textosCliente}>
-                <Text style={styles.nombre}>No se encontraron clientes</Text>
-                <Text style={styles.detalle}>Prueba con otro nombre o número de teléfono.</Text>
-              </View>
-            </View>
+            <TarjetaCliente
+              nombre="No se encontraron clientes"
+              detalle="Prueba con otro nombre o número de teléfono."
+            />
           ) : null}
         </View>
 
@@ -182,34 +177,6 @@ const styles = StyleSheet.create({
   },
   clientes: {
     gap: 16,
-  },
-  tarjeta: {
-    minHeight: 80,
-    padding: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E6DDD2',
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  textosCliente: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  nombre: {
-    fontFamily: 'Manrope_600SemiBold',
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#38271F',
-  },
-  detalle: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
   },
   aviso: {
     flexDirection: 'row',

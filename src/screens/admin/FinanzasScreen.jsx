@@ -6,6 +6,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFonts } from 'expo-font';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Encabezado from '../../components/Encabezado';
+import GraficoIngresos from '../../components/GraficoIngresos';
 import Titulo from '../../components/Titulo';
 
 const COBRADO_EN_OCTUBRE = 640;
@@ -18,7 +19,6 @@ const INGRESOS_DE_MUESTRA = [
   { mes: 'Sep', monto: 860 },
   { mes: 'Oct', monto: COBRADO_EN_OCTUBRE },
 ];
-const MAYOR_INGRESO = Math.max(...INGRESOS_DE_MUESTRA.map((ingreso) => ingreso.monto));
 
 /** @param {number} monto */
 function formatearMonto(monto) {
@@ -58,33 +58,11 @@ export default function FinanzasScreen() {
           <Text style={styles.detalleResumen}>Hasta el 13 oct · 15 movimientos</Text>
         </View>
 
-        <View style={styles.tarjetaGrafico}>
-          <Text style={styles.tituloGrafico}>Ingresos cobrados · USD</Text>
-          <View style={styles.grafico}>
-            {INGRESOS_DE_MUESTRA.map((ingreso) => {
-              const activo = ingreso.mes === 'Oct';
-
-              return (
-                <View key={ingreso.mes} style={styles.columna}>
-                  <Text style={[styles.valorBarra, activo && styles.textoActivo]}>
-                    ${ingreso.monto}
-                  </Text>
-                  <View
-                    style={[
-                      styles.barra,
-                      { height: Math.round((ingreso.monto / MAYOR_INGRESO) * 120) },
-                      activo && styles.barraActiva,
-                    ]}
-                  />
-                  <Text style={[styles.etiquetaMes, activo && styles.textoActivo]}>
-                    {ingreso.mes}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-          <Text style={styles.notaGrafico}>Octubre en curso · corte: 13 oct 2026</Text>
-        </View>
+        <GraficoIngresos
+          datos={INGRESOS_DE_MUESTRA}
+          mesActivo="Oct"
+          nota="Octubre en curso · corte: 13 oct 2026"
+        />
 
         <View style={styles.pendiente}>
           <View style={styles.textosPendiente}>
@@ -153,62 +131,6 @@ const styles = StyleSheet.create({
     color: '#933F57',
   },
   detalleResumen: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
-  },
-  tarjetaGrafico: {
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#E6DDD2',
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-  },
-  tituloGrafico: {
-    fontFamily: 'Manrope_600SemiBold',
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#38271F',
-  },
-  grafico: {
-    height: 172,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 12,
-  },
-  columna: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    gap: 8,
-  },
-  valorBarra: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
-  },
-  barra: {
-    width: '100%',
-    maxWidth: 30,
-    borderRadius: 6,
-    backgroundColor: '#E2D7CE',
-  },
-  barraActiva: {
-    backgroundColor: '#933F57',
-  },
-  etiquetaMes: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
-  },
-  textoActivo: {
-    color: '#933F57',
-  },
-  notaGrafico: {
     fontFamily: 'Manrope_400Regular',
     fontSize: 12,
     lineHeight: 18,
