@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MenuInferior from './src/components/MenuInferior';
 import Titulo from './src/components/Titulo';
+import ClientesScreen from './src/screens/admin/ClientesScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
@@ -19,6 +20,8 @@ export default function App() {
     pantalla = <InicioScreens irAPedidos={() => setPantallaActual('Pedidos')} />;
   } else if (pantallaActual === 'Pedidos') {
     pantalla = <PedidosScreens />;
+  } else if (pantallaActual === 'Clientes') {
+    pantalla = <ClientesScreen />;
   } else {
     pantalla = (
       <View style={styles.pendiente}>
@@ -28,7 +31,7 @@ export default function App() {
   }
 
   return (
-    <View style={styles.contenedor}>
+    <View style={[styles.contenedor, pantallaActual === 'Clientes' && styles.contenedorClientes]}>
       <View style={styles.pantalla}>{pantalla}</View>
       <MenuInferior pantallaActual={pantallaActual} setPantallaActual={setPantallaActual} />
     </View>
@@ -43,6 +46,9 @@ const styles = StyleSheet.create({
   },
   pantalla: {
     flex: 1,
+  },
+  contenedorClientes: {
+    backgroundColor: '#FFF9F1',
   },
   pendiente: {
     flex: 1,

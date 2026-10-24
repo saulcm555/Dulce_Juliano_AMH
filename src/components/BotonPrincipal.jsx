@@ -1,9 +1,17 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-export default function BotonPrincipal({ texto, estilo, alPresionar }) {
+/**
+ * @param {{
+ *   texto: string,
+ *   estilo?: import('react-native').StyleProp<import('react-native').ViewStyle>,
+ *   estiloTexto?: import('react-native').StyleProp<import('react-native').TextStyle>,
+ *   alPresionar?: () => void,
+ * }} props
+ */
+export default function BotonPrincipal({ texto, estilo, estiloTexto, alPresionar }) {
   return (
     <Pressable style={[styles.boton, estilo]} onPress={alPresionar}>
-      <Text style={styles.texto}>{texto}</Text>
+      <Text style={[styles.texto, estiloTexto]}>{texto}</Text>
     </Pressable>
   );
 }
