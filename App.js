@@ -1,17 +1,47 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import MenuInferior from './src/components/MenuInferior';
 import Titulo from './src/components/Titulo';
+import { guardarSesion, obtenerSesion } from './src/servicios/almacenamientoLocal';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
 
 export default function App() {
-  const [usuarioAutenticado, setUsuarioAutenticado] = useState(false);
+  const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
   const [pantallaActual, setPantallaActual] = useState('Hoy');
 
+  useEffect(() => {
+    const cargarSesion = async () => {
+      try {
+        const sesion = await obtenerSesion();
+        setUsuarioAutenticado(sesion);
+      } catch (error) {
+        console.error('No se pudo cargar la sesión local:', error);
+        Alert.alert('Error', 'No se pudo recuperar la sesión guardada.');
+        setUsuarioAutenticado(false);
+      }
+    };
+
+    cargarSesion();
+  }, []);
+
+  const iniciarSesion = async (usuario) => {
+    try {
+      await guardarSesion(usuario);
+      setUsuarioAutenticado(usuario);
+    } catch (error) {
+      console.error('No se pudo guardar la sesión local:', error);
+      Alert.alert('Error', 'No se pudo guardar la sesión en el dispositivo.');
+    }
+  };
+
+  if (usuarioAutenticado === null) {
+    return <View style={styles.cargando} />;
+  }
+
   if (!usuarioAutenticado) {
-    return <LoginScreens onLogin={() => setUsuarioAutenticado(true)} />;
+    return <LoginScreens onLogin={iniciarSesion} />;
   }
 
   let pantalla;
@@ -47,5 +77,9 @@ const styles = StyleSheet.create({
   pendiente: {
     flex: 1,
     padding: 16,
+  },
+  cargando: {
+    flex: 1,
+    backgroundColor: '#FDF8F5',
   },
 });
