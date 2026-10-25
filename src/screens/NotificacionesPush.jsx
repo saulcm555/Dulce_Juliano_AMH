@@ -1,28 +1,8 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
-
-// Android exige un canal para mostrar notificaciones y para que aparezca el aviso de permisos.
-async function configurarCanalAndroid() {
-  if (Platform.OS !== 'android') return;
-
-  await Notifications.setNotificationChannelAsync('pedidos', {
-    name: 'Pedidos',
-    importance: AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#722F37',
-  });
-}
-
-async function solicitarPermisos() {
-  const { status: estadoActual } = await Notifications.getPermissionsAsync();
-  if (estadoActual === 'granted') return true;
-
-  const { status } = await Notifications.requestPermissionsAsync();
-  return status === 'granted';
-}
+import { configurarCanalAndroid, solicitarPermisos } from '../servicios/notificaciones';
 
 async function obtenerTokenDispositivo() {
   // El projectId lo agrega EAS en app.json (extra.eas.projectId).
@@ -41,6 +21,11 @@ export default function NotificacionesPush() {
   const [generando, setGenerando] = useState(false);
 
   const generarToken = async () => {
+    if (Platform.OS === 'web') {
+      setEstado('La generación de tokens está disponible en Android y iOS.');
+      return;
+    }
+
     setGenerando(true);
     setEstado('Solicitando permisos...');
 
@@ -58,7 +43,8 @@ export default function NotificacionesPush() {
       setEstado('Token generado correctamente.');
     } catch (error) {
       console.error('No se pudo generar el token de notificaciones:', error);
-      setEstado(`No se pudo generar el token: ${error.message}`);
+      const mensaje = error instanceof Error ? error.message : 'Inténtalo de nuevo.';
+      setEstado(`No se pudo generar el token: ${mensaje}`);
     } finally {
       setGenerando(false);
     }

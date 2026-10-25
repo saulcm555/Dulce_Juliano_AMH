@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { guardarPedidoConNotificacion } from '../servicios/notificaciones';
 
 const ADJUNTOS = [
   { clave: 'referencia', titulo: 'Referencia del pastel' },
@@ -15,8 +16,13 @@ const OPCIONES_IMAGEN = {
   quality: 1,
 };
 
-/** @param {{ alCerrar: () => void }} props */
-export default function NuevoPedidoModal({ alCerrar }) {
+/**
+ * @param {{
+ *   alCerrar: () => void,
+ *   alGuardar?: (imagenes: Record<string, ImagePicker.ImagePickerAsset | null>) => Promise<{ status: number }>,
+ * }} props
+ */
+export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
   const [imagenes, setImagenes] = useState(
     /** @type {Record<string, ImagePicker.ImagePickerAsset | null>} */ ({
       referencia: null,
@@ -25,14 +31,18 @@ export default function NuevoPedidoModal({ alCerrar }) {
   );
   const [ocupado, setOcupado] = useState(false);
   const seleccionando = useRef(false);
+  const [estadoRegistro, setEstadoRegistro] = useState('inactivo');
+  const registro = useRef('inactivo');
+  const guardando = estadoRegistro === 'guardando';
+  const bloqueado = ocupado || estadoRegistro !== 'inactivo';
 
   const cerrar = () => {
-    if (!seleccionando.current) alCerrar();
+    if (!seleccionando.current && registro.current !== 'guardando') alCerrar();
   };
 
   /** @param {string} clave @param {'camara' | 'galeria'} origen */
   const seleccionarImagen = async (clave, origen) => {
-    if (seleccionando.current) return;
+    if (seleccionando.current || registro.current !== 'inactivo') return;
 
     seleccionando.current = true;
     setOcupado(true);
@@ -90,6 +100,40 @@ export default function NuevoPedidoModal({ alCerrar }) {
     );
   };
 
+  const registrar = async () => {
+    if (seleccionando.current || registro.current !== 'inactivo') return;
+
+    if (!alGuardar) {
+      simularRegistro();
+      return;
+    }
+
+    registro.current = 'guardando';
+    setEstadoRegistro('guardando');
+
+    try {
+      const { notificacion } = await guardarPedidoConNotificacion(() => alGuardar(imagenes));
+      registro.current = 'guardado';
+      setEstadoRegistro('guardado');
+
+      let mensaje = 'El nuevo encargo se guardó correctamente.';
+      if (notificacion === 'sin-permiso') {
+        mensaje += ' Las notificaciones están desactivadas en este dispositivo.';
+      } else if (notificacion === 'error') {
+        mensaje += ' No se pudo mostrar la notificación local.';
+      }
+
+      Alert.alert('Pedido guardado', mensaje, [{ text: 'Aceptar', onPress: cerrar }], {
+        cancelable: false,
+      });
+    } catch (error) {
+      registro.current = 'inactivo';
+      setEstadoRegistro('inactivo');
+      const mensaje = error instanceof Error ? error.message : 'Inténtalo de nuevo.';
+      Alert.alert('No se pudo guardar el pedido', mensaje);
+    }
+  };
+
   return (
     <Modal visible animationType="slide" onRequestClose={cerrar}>
       <SafeAreaProvider>
@@ -99,18 +143,19 @@ export default function NuevoPedidoModal({ alCerrar }) {
               <Text style={styles.titulo}>Nuevo pedido</Text>
               <Pressable
                 onPress={cerrar}
-                disabled={ocupado}
+                disabled={ocupado || guardando}
                 accessibilityRole="button"
-                accessibilityLabel="Cerrar registro simulado"
-                style={[styles.cerrar, ocupado && styles.deshabilitado]}
+                accessibilityLabel={alGuardar ? 'Cerrar registro de pedido' : 'Cerrar registro simulado'}
+                style={[styles.cerrar, (ocupado || guardando) && styles.deshabilitado]}
               >
                 <Ionicons name="close" size={26} color="#8E3B4D" />
               </Pressable>
             </View>
 
             <Text style={styles.descripcion}>
-              Adjunta una referencia del pastel o un comprobante de pago para simular el registro.
-              Las imágenes se conservan solo mientras este formulario está abierto.
+              {alGuardar
+                ? 'Adjunta una referencia del pastel o un comprobante de pago al nuevo pedido.'
+                : 'Adjunta una referencia del pastel o un comprobante de pago para simular el registro. Las imágenes se conservan solo mientras este formulario está abierto.'}
             </Text>
 
             {ADJUNTOS.map(({ clave, titulo }) => (
@@ -126,7 +171,7 @@ export default function NuevoPedidoModal({ alCerrar }) {
                     />
                     <Pressable
                       onPress={() => setImagenes((actuales) => ({ ...actuales, [clave]: null }))}
-                      disabled={ocupado}
+                      disabled={bloqueado}
                       accessibilityRole="button"
                       accessibilityLabel={`Quitar ${titulo.toLowerCase()}`}
                       style={styles.quitar}
@@ -141,20 +186,20 @@ export default function NuevoPedidoModal({ alCerrar }) {
                 <View style={styles.acciones}>
                   <Pressable
                     onPress={() => seleccionarImagen(clave, 'camara')}
-                    disabled={ocupado}
+                    disabled={bloqueado}
                     accessibilityRole="button"
                     accessibilityLabel={`Tomar foto: ${titulo}`}
-                    style={[styles.accion, ocupado && styles.deshabilitado]}
+                    style={[styles.accion, bloqueado && styles.deshabilitado]}
                   >
                     <Ionicons name="camera-outline" size={22} color="#8E3B4D" />
                     <Text style={styles.textoAccion}>Tomar foto</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => seleccionarImagen(clave, 'galeria')}
-                    disabled={ocupado}
+                    disabled={bloqueado}
                     accessibilityRole="button"
                     accessibilityLabel={`Elegir de galería: ${titulo}`}
-                    style={[styles.accion, ocupado && styles.deshabilitado]}
+                    style={[styles.accion, bloqueado && styles.deshabilitado]}
                   >
                     <Ionicons name="images-outline" size={22} color="#8E3B4D" />
                     <Text style={styles.textoAccion}>Galería</Text>
@@ -164,13 +209,17 @@ export default function NuevoPedidoModal({ alCerrar }) {
             ))}
 
             {ocupado && <Text style={styles.descripcion}>Seleccionando imagen…</Text>}
+            {guardando && <Text style={styles.descripcion}>Guardando pedido…</Text>}
             <Pressable
-              onPress={simularRegistro}
-              disabled={ocupado}
+              onPress={registrar}
+              disabled={bloqueado}
               accessibilityRole="button"
-              style={[styles.boton, ocupado && styles.deshabilitado]}
+              accessibilityState={{ disabled: bloqueado, busy: guardando }}
+              style={[styles.boton, bloqueado && styles.deshabilitado]}
             >
-              <Text style={styles.textoBoton}>Simular registro</Text>
+              <Text style={styles.textoBoton}>
+                {estadoRegistro === 'guardado' ? 'Pedido guardado' : alGuardar ? 'Guardar pedido' : 'Simular registro'}
+              </Text>
             </Pressable>
           </ScrollView>
         </SafeAreaView>

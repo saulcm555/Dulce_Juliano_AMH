@@ -11,6 +11,7 @@ import InicioScreens from './src/screens/admin/InicioScreens';
 import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
 import NotificacionesPush from './src/screens/NotificacionesPush';
+import { configurarPresentacionNotificaciones } from './src/servicios/notificaciones';
 
 export default function App() {
   const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
@@ -19,6 +20,8 @@ export default function App() {
   const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
 
   useEffect(() => {
+    configurarPresentacionNotificaciones();
+
     const cargarSesion = async () => {
       try {
         const sesion = await obtenerSesion();
