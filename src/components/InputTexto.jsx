@@ -1,9 +1,27 @@
 import { StyleSheet, TextInput } from 'react-native';
 
-export default function InputTexto({ placeholder, valor, alCambiar, esPassword }) {
+/**
+ * @param {{
+ *   placeholder: string,
+ *   valor: string,
+ *   alCambiar: (texto: string) => void,
+ *   esPassword?: boolean,
+ *   estilo?: import('react-native').StyleProp<import('react-native').TextStyle>,
+ *   etiquetaAccesible?: string,
+ * }} props
+ */
+export default function InputTexto({
+  placeholder,
+  valor,
+  alCambiar,
+  esPassword = false,
+  estilo,
+  etiquetaAccesible,
+}) {
   return (
     <TextInput
-      style={styles.input}
+      style={[styles.input, estilo]}
+      accessibilityLabel={etiquetaAccesible}
       placeholder={placeholder}
       placeholderTextColor="#9A8B85"
       value={valor}
