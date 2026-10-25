@@ -10,6 +10,7 @@ import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
+import NotificacionesPush from './src/screens/NotificacionesPush';
 
 export default function App() {
   const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
@@ -79,6 +80,9 @@ export default function App() {
     pantalla = <ClientesScreen alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Finanzas') {
     pantalla = <FinanzasScreen alCerrarSesion={cerrarSesion} />;
+  } else if (pantallaActual === 'Notificaciones') {
+    pantalla = <NotificacionesPush />;
+
   } else {
     pantalla = (
       <View style={styles.pendiente}>

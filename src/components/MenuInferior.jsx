@@ -9,6 +9,7 @@ const OPCIONES = /** @type {const} */ ([
   { nombre: 'Pedidos', icono: 'clipboard-outline' },
   { nombre: 'Clientes', icono: 'people-outline' },
   { nombre: 'Finanzas', icono: 'bar-chart-outline' },
+  { nombre: 'Notificaciones', icono: 'notifications-outline' },
 ]);
 
 /**
