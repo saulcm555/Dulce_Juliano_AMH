@@ -44,7 +44,8 @@ function normalizar(texto) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 }
 
-export default function ClientesScreen() {
+/** @param {{ alCerrarSesion: () => void }} props */
+export default function ClientesScreen({ alCerrarSesion }) {
   const [busqueda, setBusqueda] = useState('');
   const [fuentesCargadas, errorFuente] = useFonts({
     Manrope_400Regular,
@@ -74,7 +75,12 @@ export default function ClientesScreen() {
       edges={{ top: 'maximum', left: 'additive', right: 'additive' }}
       style={styles.pantalla}
     >
-      <Encabezado titulo="Clientes" subtitulo="Encuentra a quien hizo el encargo" compacto />
+      <Encabezado
+        titulo="Clientes"
+        subtitulo="Encuentra a quien hizo el encargo"
+        compacto
+        alCerrarSesion={alCerrarSesion}
+      />
 
       <ScrollView
         style={styles.lista}

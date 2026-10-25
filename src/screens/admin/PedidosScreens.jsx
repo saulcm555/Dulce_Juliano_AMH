@@ -30,7 +30,8 @@ const PEDIDOS = [
   },
 ];
 
-export default function PedidosScreens() {
+/** @param {{ alRegistrarPedido: () => void, alCerrarSesion: () => void }} props */
+export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState('Activos');
 
@@ -41,7 +42,11 @@ export default function PedidosScreens() {
 
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado titulo="Pedidos" subtitulo="Una lista para toda la familia" />
+      <Encabezado
+        titulo="Pedidos"
+        subtitulo="Una lista para toda la familia"
+        alCerrarSesion={alCerrarSesion}
+      />
 
       <Text style={styles.etiqueta}>Buscar por cliente, teléfono o código</Text>
       <InputTexto placeholder="Nombre, teléfono o DJ-..." valor={busqueda} alCambiar={setBusqueda} />
@@ -60,7 +65,11 @@ export default function PedidosScreens() {
         ))}
       </View>
 
-      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} />
+      <BotonPrincipal
+        texto="+ Registrar pedido"
+        estilo={styles.boton}
+        alPresionar={alRegistrarPedido}
+      />
 
       <Text style={styles.conteo}>{visibles.length} pedidos activos · ordenados por entrega</Text>
 

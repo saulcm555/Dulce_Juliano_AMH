@@ -16,10 +16,17 @@ const PROXIMO_PEDIDO = {
   registro: 'Registró Enny · WhatsApp',
 };
 
-export default function InicioScreens({ irAPedidos }) {
+/**
+ * @param {{
+ *   irAPedidos: () => void,
+ *   alRegistrarPedido: () => void,
+ *   alCerrarSesion: () => void,
+ * }} props
+ */
+export default function InicioScreens({ irAPedidos, alRegistrarPedido, alCerrarSesion }) {
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" />
+      <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" alCerrarSesion={alCerrarSesion} />
       <Titulo texto="Buen día, Enny" subtitulo="Martes 13 de octubre" />
 
       <View style={styles.resumen}>
@@ -33,7 +40,11 @@ export default function InicioScreens({ irAPedidos }) {
         </View>
       </View>
 
-      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} />
+      <BotonPrincipal
+        texto="+ Registrar pedido"
+        estilo={styles.boton}
+        alPresionar={alRegistrarPedido}
+      />
 
       <View style={styles.filaTitulo}>
         <Text style={styles.subtitulo}>Próxima entrega</Text>

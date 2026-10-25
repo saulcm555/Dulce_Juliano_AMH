@@ -1,9 +1,21 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 /**
- * @param {{ titulo: string, subtitulo?: string, compacto?: boolean }} props
+ * @param {{
+ *   titulo: string,
+ *   subtitulo?: string,
+ *   compacto?: boolean,
+ *   alCerrarSesion?: () => void,
+ * }} props
  */
-export default function Encabezado({ titulo, subtitulo, compacto = false }) {
+export default function Encabezado({ titulo, subtitulo, compacto = false, alCerrarSesion }) {
+  const confirmarCierre = () => {
+    Alert.alert('Cerrar sesión', '¿Quieres salir de tu cuenta en este dispositivo?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cerrar sesión', style: 'destructive', onPress: alCerrarSesion },
+    ]);
+  };
+
   return (
     <View style={[styles.fila, compacto && styles.filaCompacta]}>
       <Image
@@ -19,9 +31,16 @@ export default function Encabezado({ titulo, subtitulo, compacto = false }) {
           <Text style={[styles.subtitulo, compacto && styles.subtituloCompacto]}>{subtitulo}</Text>
         ) : null}
       </View>
-      <View style={[styles.avatar, compacto && styles.avatarCompacto]} aria-hidden>
+      <Pressable
+        onPress={confirmarCierre}
+        disabled={!alCerrarSesion}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar sesión"
+        hitSlop={4}
+        style={[styles.avatar, compacto && styles.avatarCompacto]}
+      >
         <Text style={[styles.avatarTexto, compacto && styles.avatarTextoCompacto]}>EI</Text>
-      </View>
+      </Pressable>
     </View>
   );
 }

@@ -26,7 +26,8 @@ function formatearMonto(monto) {
   return `$${monto.toFixed(2).replace('.', ',')}`;
 }
 
-export default function FinanzasScreen() {
+/** @param {{ alCerrarSesion: () => void }} props */
+export default function FinanzasScreen({ alCerrarSesion }) {
   const [fuentesCargadas, errorFuente] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -47,7 +48,12 @@ export default function FinanzasScreen() {
       edges={{ top: 'maximum', left: 'additive', right: 'additive' }}
       style={styles.pantalla}
     >
-      <Encabezado titulo="Finanzas" subtitulo="Lo cobrado y lo pendiente" compacto />
+      <Encabezado
+        titulo="Finanzas"
+        subtitulo="Lo cobrado y lo pendiente"
+        compacto
+        alCerrarSesion={alCerrarSesion}
+      />
 
       <ScrollView
         style={styles.lista}

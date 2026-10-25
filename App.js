@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MenuInferior from './src/components/MenuInferior';
+import NuevoPedidoModal from './src/components/NuevoPedidoModal';
 import Titulo from './src/components/Titulo';
+import { eliminarSesion, guardarSesion, obtenerSesion } from './src/servicios/almacenamientoLocal';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
 import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
@@ -10,23 +12,73 @@ import LoginScreens from './src/screens/LoginScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
 
 export default function App() {
-  const [usuarioAutenticado, setUsuarioAutenticado] = useState(false);
+  const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
   const [pantallaActual, setPantallaActual] = useState('Hoy');
+  const [registroAbierto, setRegistroAbierto] = useState(false);
   const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
 
-  if (!usuarioAutenticado) {
-    return <LoginScreens onLogin={() => setUsuarioAutenticado(true)} />;
+  useEffect(() => {
+    const cargarSesion = async () => {
+      try {
+        const sesion = await obtenerSesion();
+        setUsuarioAutenticado(sesion ?? false);
+      } catch (error) {
+        console.error('No se pudo cargar la sesión local:', error);
+        Alert.alert('Error', 'No se pudo recuperar la sesión guardada.');
+        setUsuarioAutenticado(false);
+      }
+    };
+
+    cargarSesion();
+  }, []);
+
+  const iniciarSesion = async (usuario) => {
+    try {
+      await guardarSesion(usuario);
+      setUsuarioAutenticado(usuario);
+    } catch (error) {
+      console.error('No se pudo guardar la sesión local:', error);
+      Alert.alert('Error', 'No se pudo guardar la sesión en el dispositivo.');
+    }
+  };
+
+  const cerrarSesion = async () => {
+    try {
+      await eliminarSesion();
+      setRegistroAbierto(false);
+      setPantallaActual('Hoy');
+      setUsuarioAutenticado(false);
+    } catch (error) {
+      console.error('No se pudo eliminar la sesión local:', error);
+      Alert.alert('Error', 'No se pudo cerrar la sesión en el dispositivo.');
+    }
+  };
+
+  if (usuarioAutenticado === null) {
+    return <View style={styles.cargando} />;
   }
+
+  if (!usuarioAutenticado) {
+    return <LoginScreens onLogin={iniciarSesion} />;
+  }
+
+  const abrirRegistro = () => setRegistroAbierto(true);
 
   let pantalla;
   if (pantallaActual === 'Hoy') {
-    pantalla = <InicioScreens irAPedidos={() => setPantallaActual('Pedidos')} />;
+    pantalla = (
+      <InicioScreens
+        irAPedidos={() => setPantallaActual('Pedidos')}
+        alRegistrarPedido={abrirRegistro}
+        alCerrarSesion={cerrarSesion}
+      />
+    );
   } else if (pantallaActual === 'Pedidos') {
-    pantalla = <PedidosScreens />;
+    pantalla = <PedidosScreens alRegistrarPedido={abrirRegistro} alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Clientes') {
-    pantalla = <ClientesScreen />;
+    pantalla = <ClientesScreen alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Finanzas') {
-    pantalla = <FinanzasScreen />;
+    pantalla = <FinanzasScreen alCerrarSesion={cerrarSesion} />;
   } else {
     pantalla = (
       <View style={styles.pendiente}>
@@ -44,6 +96,7 @@ export default function App() {
           setPantallaActual={setPantallaActual}
           compacto={pantallaNueva}
         />
+        {registroAbierto && <NuevoPedidoModal alCerrar={() => setRegistroAbierto(false)} />}
       </View>
     </SafeAreaProvider>
   );
@@ -65,5 +118,9 @@ const styles = StyleSheet.create({
   pendiente: {
     flex: 1,
     padding: 16,
+  },
+  cargando: {
+    flex: 1,
+    backgroundColor: '#FDF8F5',
   },
 });

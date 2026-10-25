@@ -7,9 +7,9 @@ export default function LoginScreens({ onLogin }) {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
 
-  const iniciarSesion = () => {
+  const iniciarSesion = async () => {
     if (correo.trim().toLowerCase() === 'admin@dulcejuliano.com' && clave === '123456') {
-      onLogin();
+      await onLogin({ correo: correo.trim().toLowerCase() });
     } else {
       Alert.alert('Error', 'Correo o clave incorrectos');
     }
