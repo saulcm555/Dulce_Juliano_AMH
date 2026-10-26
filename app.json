@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "dulce_juliano",
-    "slug": "dulce_juliano",
+    "slug": "dulce-juliano-notificaciones",
     "scheme": "dulcejuliano",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "ec.dulcejuliano.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -26,7 +28,13 @@
       "expo-router",
       "@react-native-vector-icons/ionicons",
       "expo-font",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "pedidos",
+          "color": "#722F37"
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -35,6 +43,17 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f70fa341-13e1-489b-9943-2bb4c9c3f912"
+      }
+    },
+    "owner": "jandryfs-team"
   }
 }
