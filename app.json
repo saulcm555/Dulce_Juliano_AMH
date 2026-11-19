@@ -42,7 +42,8 @@
           "photosPermission": "Dulce Juliano permite seleccionar una referencia de pastel o un comprobante de pago de tus fotos.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
