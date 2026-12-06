@@ -64,10 +64,10 @@ export default function InicioScreens({ irAPedidos, alRegistrarPedido, alCerrarS
       </Pressable>
 
       <Link href="/publicaciones" asChild>
-        <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Publicaciones">
+        <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Guía de pedidos">
           <View style={styles.siguienteTextos}>
-            <Text style={styles.siguienteTitulo}>Publicaciones</Text>
-            <Text style={styles.siguienteDetalle}>Consultar publicaciones de práctica</Text>
+            <Text style={styles.siguienteTitulo}>Guía de pedidos</Text>
+            <Text style={styles.siguienteDetalle}>Consejos para preparar y entregar cada encargo</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
         </Pressable>
