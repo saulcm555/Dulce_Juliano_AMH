@@ -14,6 +14,7 @@
     "expo-linking": "~58.0.17",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.32",
+    "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -24,10 +25,12 @@
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
+    "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.15"
+    "jest-expo": "~58.0.15",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
@@ -35,11 +38,21 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "backend:install": "npm ci --prefix backend",
+    "backend:setup": "npm run setup --prefix backend",
+    "backend:start": "npm start --prefix backend",
+    "backend:test": "npm test --prefix backend",
+    "backend:check": "npm run check --prefix backend",
+    "configurar:api": "node scripts/configurar-api.cjs",
     "test": "jest --runInBand"
   },
   "jest": {
     "preset": "jest-expo",
-    "testMatch": ["<rootDir>/__tests__/**/*.test.js", "<rootDir>/__tests__/**/*.test.jsx"]
+    "testMatch": [
+      "<rootDir>/__tests__/**/*.test.js",
+      "<rootDir>/__tests__/**/*.test.jsx"
+    ]
   },
   "private": true
 }

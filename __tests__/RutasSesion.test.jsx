@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { Pressable, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import Layout from '../src/app/_layout';
+import Login from '../src/app/login';
+import { useSesion } from '../src/contexto/AccesoLocal';
+import { eliminarToken, guardarToken, obtenerToken } from '../src/servicios/tokenSesion';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn(), guardarToken: jest.fn(), eliminarToken: jest.fn() }));
+jest.mock('../src/servicios/notificaciones', () => ({ configurarPresentacionNotificaciones: jest.fn() }));
+
+const perfil = { id: 1, nombre: 'Integrante de prueba', correo: 'integrante@example.test' };
+let token;
+function Hoy() {
+  const { usuario, cerrarSesion } = useSesion();
+  return <View><Text>{`Buen día, ${usuario.nombre}`}</Text>
+    <Link href="/publicaciones">Guía de pedidos</Link>
+    <Pressable onPress={cerrarSesion} accessibilityRole="button"><Text>Cerrar sesión</Text></Pressable>
+  </View>;
+}
+function Publicaciones() {
+  const { cerrarSesion } = useSesion();
+  return <Pressable onPress={cerrarSesion} accessibilityRole="button"><Text>Cerrar desde guía</Text></Pressable>;
+}
+const routes = { _layout: Layout, index: Hoy, login: Login, publicaciones: Publicaciones };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  token = null;
+  obtenerToken.mockImplementation(async () => token);
+  guardarToken.mockImplementation(async (value) => { token = value; });
+  eliminarToken.mockImplementation(async () => { token = null; });
+});
+afterEach(() => jest.restoreAllMocks());
+
+test('un enlace directo privado pide login y entra a Hoy después de validar el perfil', async () => {
+  jest.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'token-prueba' }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => perfil });
+  await renderRouter(routes, { initialUrl: '/publicaciones' });
+  await screen.findByLabelText('Correo del integrante');
+  expect(screen).toHavePathname('/login');
+  await fireEvent.changeText(screen.getByLabelText('Correo del integrante'), perfil.correo);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'clave');
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
+  await screen.findByText('Buen día, Integrante de prueba');
+  expect(screen).toHavePathname('/');
+});
+
+test('logout desde una ruta privada elimina el historial privado y Atrás no lo recupera', async () => {
+  token = 'token-prueba';
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => perfil });
+  await renderRouter(routes, { initialUrl: '/' });
+  await screen.findByText('Buen día, Integrante de prueba');
+  await testRouter.push('/publicaciones');
+  expect(screen).toHavePathname('/publicaciones');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cerrar desde guía' }));
+  await screen.findByLabelText('Correo del integrante');
+  await waitFor(() => expect(screen).toHavePathname('/login'));
+  expect(token).toBeNull();
+  expect(testRouter.canGoBack()).toBe(false);
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
+  router.push('/publicaciones');
+  await waitFor(() => expect(screen).toHavePathname('/login'));
+  expect(screen).toHavePathname('/login');
+  expect(screen.queryByText('Cerrar desde guía')).toBeNull();
+});

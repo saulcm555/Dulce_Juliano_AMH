@@ -19,16 +19,17 @@ const PROXIMO_PEDIDO = {
 
 /**
  * @param {{
+ *   nombre: string,
  *   irAPedidos: () => void,
  *   alRegistrarPedido: () => void,
  *   alCerrarSesion: () => void,
  * }} props
  */
-export default function InicioScreens({ irAPedidos, alRegistrarPedido, alCerrarSesion }) {
+export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, alCerrarSesion }) {
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
       <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" alCerrarSesion={alCerrarSesion} />
-      <Titulo texto="Buen día, Enny" subtitulo="Martes 13 de octubre" />
+      <Titulo texto={`Buen día, ${nombre}`} subtitulo="Tu espacio de trabajo" />
 
       <View style={styles.resumen}>
         <View style={styles.resumenItem}>

@@ -1,4 +1,4 @@
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 /**
  * @param {{
@@ -10,6 +10,10 @@ import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
  */
 export default function Encabezado({ titulo, subtitulo, compacto = false, alCerrarSesion }) {
   const confirmarCierre = () => {
+    if (Platform.OS === 'web') {
+      alCerrarSesion?.();
+      return;
+    }
     Alert.alert('Cerrar sesión', '¿Quieres salir de tu cuenta en este dispositivo?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Cerrar sesión', style: 'destructive', onPress: alCerrarSesion },

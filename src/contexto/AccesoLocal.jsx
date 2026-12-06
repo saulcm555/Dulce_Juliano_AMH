@@ -1,52 +1,123 @@
-import { createContext, useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import LoginScreens from '../screens/LoginScreens';
-import { eliminarSesion, guardarSesion, obtenerSesion } from '../servicios/almacenamientoLocal';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { retirarSesionAntigua } from '../servicios/almacenamientoLocal';
+import { autenticar, consultarPerfil } from '../servicios/autenticacion';
+import { eliminarToken, guardarToken, obtenerToken } from '../servicios/tokenSesion';
 import { configurarPresentacionNotificaciones } from '../servicios/notificaciones';
 
-export const CierreSesionContext = createContext(/** @type {(() => void) | undefined} */ (undefined));
+export const CierreSesionContext = createContext(/** @type {(() => Promise<void>) | undefined} */ (undefined));
+const SesionContext = createContext(null);
+
+export function useSesion() {
+  return useContext(SesionContext);
+}
 
 /** @param {{ children: import('react').ReactNode }} props */
 export function AccesoLocal({ children }) {
-  const [usuarioAutenticado, setUsuarioAutenticado] = useState(null);
+  const [usuario, setUsuario] = useState(null);
+  const [estado, setEstado] = useState('cargando');
+  const [mensaje, setMensaje] = useState('');
+  const generacion = useRef(0);
+  const ocupado = useRef(false);
+
+  const validarSesion = useCallback(async (silencioso = false) => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    const actual = generacion.current;
+    try {
+      const antigua = await retirarSesionAntigua();
+      const token = await obtenerToken();
+      if (actual !== generacion.current) return;
+      if (!silencioso) setEstado('cargando');
+      if (!token) {
+        setUsuario(null);
+        setMensaje(antigua ? 'Por seguridad, vuelve a ingresar. Tus solicitudes siguen guardadas.' : '');
+        setEstado('sin-sesion');
+        return;
+      }
+      const perfil = await consultarPerfil(token);
+      if (actual !== generacion.current) return;
+      setUsuario(perfil);
+      setMensaje('');
+      setEstado('autenticado');
+    } catch (error) {
+      if (actual !== generacion.current) return;
+      setUsuario(null);
+      if (error.status === 401) {
+        try {
+          await eliminarToken();
+          if (actual !== generacion.current) return;
+          setMensaje('Tu sesión terminó. Inicia sesión nuevamente.');
+          setEstado('sin-sesion');
+        } catch {
+          setMensaje('No pudimos eliminar la sesión del dispositivo. Reintenta para terminar el cierre.');
+          setEstado('error-cierre');
+        }
+      } else {
+        setMensaje('No pudimos validar tu sesión. Revisa la conexión y reintenta.');
+        setEstado('error');
+      }
+    } finally {
+      ocupado.current = false;
+    }
+  }, []);
+
+  const cerrarSesion = useCallback(async () => {
+    generacion.current += 1;
+    setUsuario(null);
+    setEstado('cargando');
+    try {
+      await eliminarToken();
+      setMensaje('Sesión cerrada.');
+      setEstado('sin-sesion');
+    } catch {
+      setMensaje('No pudimos eliminar la sesión del dispositivo. Reintenta para terminar el cierre.');
+      setEstado('error-cierre');
+    }
+  }, []);
+
+  const iniciarSesion = async (correo, password) => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    const actual = ++generacion.current;
+    try {
+      const token = await autenticar(correo, password);
+      if (actual !== generacion.current) return;
+      try {
+        await guardarToken(token);
+      } catch {
+        throw new Error('No pudimos guardar la sesión de forma segura. Intenta de nuevo.');
+      }
+    } finally {
+      ocupado.current = false;
+    }
+    if (actual === generacion.current) await validarSesion();
+  };
 
   useEffect(() => {
     configurarPresentacionNotificaciones();
-    obtenerSesion()
-      .then((sesion) => setUsuarioAutenticado(sesion ?? false))
-      .catch((error) => {
-        console.error('No se pudo cargar la sesión local:', error);
-        Alert.alert('Error', 'No se pudo recuperar la sesión guardada.');
-        setUsuarioAutenticado(false);
-      });
-  }, []);
+    void Promise.resolve().then(() => validarSesion());
+  }, [validarSesion]);
 
-  const iniciarSesion = async (usuario) => {
-    try {
-      await guardarSesion(usuario);
-      setUsuarioAutenticado(usuario);
-    } catch (error) {
-      console.error('No se pudo guardar la sesión local:', error);
-      Alert.alert('Error', 'No se pudo guardar la sesión en el dispositivo.');
-    }
-  };
+  useEffect(() => {
+    if (estado !== 'autenticado') return;
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void validarSesion(true);
+    });
+    return () => subscription.remove();
+  }, [estado, validarSesion]);
 
-  const cerrarSesion = async () => {
-    try {
-      await eliminarSesion();
-      setUsuarioAutenticado(false);
-    } catch (error) {
-      console.error('No se pudo eliminar la sesión local:', error);
-      Alert.alert('Error', 'No se pudo cerrar la sesión en el dispositivo.');
-    }
-  };
+  useEffect(() => {
+    if (estado !== 'autenticado') return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void validarSesion(true);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [estado, validarSesion]);
 
-  if (usuarioAutenticado === null) return <View style={styles.cargando} />;
-  if (!usuarioAutenticado) return <LoginScreens onLogin={iniciarSesion} />;
-
-  return <CierreSesionContext.Provider value={cerrarSesion}>{children}</CierreSesionContext.Provider>;
+  return (
+    <SesionContext.Provider value={{ usuario, estado, mensaje, iniciarSesion, cerrarSesion, validarSesion }}>
+      <CierreSesionContext.Provider value={cerrarSesion}>{children}</CierreSesionContext.Provider>
+    </SesionContext.Provider>
+  );
 }
-
-const styles = StyleSheet.create({
-  cargando: { flex: 1, backgroundColor: '#FDF8F5' },
-});

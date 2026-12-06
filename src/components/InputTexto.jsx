@@ -8,6 +8,9 @@ import { StyleSheet, TextInput } from 'react-native';
  *   esPassword?: boolean,
  *   estilo?: import('react-native').StyleProp<import('react-native').TextStyle>,
  *   etiquetaAccesible?: string,
+ *   tipoTeclado?: import('react-native').KeyboardTypeOptions,
+ *   autocompletar?: import('react-native').TextInputProps['autoComplete'],
+ *   editable?: boolean,
  * }} props
  */
 export default function InputTexto({
@@ -17,11 +20,17 @@ export default function InputTexto({
   esPassword = false,
   estilo,
   etiquetaAccesible,
+  tipoTeclado,
+  autocompletar,
+  editable = true,
 }) {
   return (
     <TextInput
       style={[styles.input, estilo]}
       accessibilityLabel={etiquetaAccesible}
+      keyboardType={tipoTeclado}
+      autoComplete={autocompletar}
+      editable={editable}
       placeholder={placeholder}
       placeholderTextColor="#9A8B85"
       value={valor}

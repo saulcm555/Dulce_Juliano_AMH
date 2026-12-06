@@ -5,7 +5,7 @@ import MenuInferior from './src/components/MenuInferior';
 import NuevoPedidoModal from './src/components/NuevoPedidoModal';
 import Titulo from './src/components/Titulo';
 import { SolicitudesProvider } from './src/contexto/SolicitudesContext';
-import { CierreSesionContext } from './src/contexto/AccesoLocal';
+import { CierreSesionContext, useSesion } from './src/contexto/AccesoLocal';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
 import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
@@ -15,6 +15,7 @@ import NotificacionesPush from './src/screens/NotificacionesPush';
 
 export default function App() {
   const cerrarSesion = useContext(CierreSesionContext);
+  const { usuario } = useSesion();
   const [pantallaActual, setPantallaActual] = useState('Hoy');
   const [registroAbierto, setRegistroAbierto] = useState(false);
   const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
@@ -25,6 +26,7 @@ export default function App() {
   if (pantallaActual === 'Hoy') {
     pantalla = (
       <InicioScreens
+        nombre={usuario.nombre}
         irAPedidos={() => setPantallaActual('Pedidos')}
         alRegistrarPedido={abrirRegistro}
         alCerrarSesion={cerrarSesion}

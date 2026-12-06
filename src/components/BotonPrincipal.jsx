@@ -6,17 +6,19 @@ import { Pressable, StyleSheet, Text } from 'react-native';
  *   estilo?: import('react-native').StyleProp<import('react-native').ViewStyle>,
  *   estiloTexto?: import('react-native').StyleProp<import('react-native').TextStyle>,
  *   alPresionar?: () => void,
+ *   deshabilitado?: boolean,
  * }} props
  */
-export default function BotonPrincipal({ texto, estilo, estiloTexto, alPresionar }) {
+export default function BotonPrincipal({ texto, estilo, estiloTexto, alPresionar, deshabilitado = false }) {
+  const disabled = deshabilitado || !alPresionar;
   return (
     <Pressable
-      style={[styles.boton, estilo]}
+      style={({ pressed }) => [styles.boton, estilo, (disabled || pressed) && { opacity: 0.6 }]}
       onPress={alPresionar}
       accessibilityRole="button"
       accessibilityLabel={texto}
-      accessibilityState={{ disabled: !alPresionar }}
-      disabled={!alPresionar}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
     >
       <Text style={[styles.texto, estiloTexto]}>{texto}</Text>
     </Pressable>
