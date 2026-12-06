@@ -57,6 +57,12 @@ coverage/
 # typescript
 *.tsbuildinfo
 
+# SQLite local
+backend/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # generated native folders
 /ios
 /android
