@@ -1,4 +1,5 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
@@ -61,6 +62,16 @@ export default function InicioScreens({ irAPedidos, alRegistrarPedido, alCerrarS
         </View>
         <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
       </Pressable>
+
+      <Link href="/publicaciones" asChild>
+        <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Publicaciones">
+          <View style={styles.siguienteTextos}>
+            <Text style={styles.siguienteTitulo}>Publicaciones</Text>
+            <Text style={styles.siguienteDetalle}>Consultar publicaciones de práctica</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
+        </Pressable>
+      </Link>
     </ScrollView>
   );
 }
