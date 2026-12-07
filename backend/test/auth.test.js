@@ -99,7 +99,7 @@ describe('autenticación HTTP real con SQLite', () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{malformed',
     });
     assert.equal(malformed.status, 400);
-    const huge = await login({ ...credentials, password: 'x'.repeat(9000) });
+    const huge = await login({ ...credentials, password: 'x'.repeat(17000) });
     assert.equal(huge.status, 413);
   });
 

@@ -16,10 +16,10 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "dulce_juliano": "file:..",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
     "swagger-ui-express": "^5.0.1"
   }
 }

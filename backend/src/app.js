@@ -1,20 +1,47 @@
 import cors from 'cors';
-import express from 'express';
+import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import jwt from 'jsonwebtoken';
 import swaggerUi from 'swagger-ui-express';
+import { firmarToken, requerirAutenticacion } from './http/autenticacion.js';
+import { manejadorErrores, rutaNoEncontrada } from './http/errores.js';
+import { crearRepositorioClientes } from './modulos/clientes/repositorio.js';
+import { rutasClientes } from './modulos/clientes/rutas.js';
+import { crearServicioClientes } from './modulos/clientes/servicio.js';
+import { crearServicioFinanzas } from './modulos/finanzas/servicio.js';
+import { crearAlmacenamientoImagenes } from './modulos/imagenes/almacenamiento.js';
+import { rutasImagenes } from './modulos/imagenes/rutas.js';
+import { crearServicioImagenes } from './modulos/imagenes/servicio.js';
+import { crearRepositorioPagos } from './modulos/pagos/repositorio.js';
+import { crearServicioPagos } from './modulos/pagos/servicio.js';
+import { crearRepositorioPedidos } from './modulos/pedidos/repositorio.js';
+import { rutasPedidos } from './modulos/pedidos/rutas.js';
+import { crearServicioPedidos } from './modulos/pedidos/servicio.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { openapi } from './openapi.js';
 
-const issuer = 'dulce-juliano';
-const audience = 'dulce-juliano-app';
+/** Crea los servicios con sus dependencias. `reloj` permite fijar la hora en pruebas. */
+function crearServicios({ db, config, reloj }) {
+  const repoPedidos = crearRepositorioPedidos(db);
+  const repoPagos = crearRepositorioPagos(db);
+  const pagos = crearServicioPagos({ db, repositorio: repoPagos, pedidos: repoPedidos, reloj });
+  return {
+    clientes: crearServicioClientes({ repositorio: crearRepositorioClientes(db), reloj }),
+    pedidos: crearServicioPedidos({ db, repositorio: repoPedidos, pagos, reloj }),
+    pagos,
+    imagenes: crearServicioImagenes({
+      pedidos: repoPedidos, almacenamiento: crearAlmacenamientoImagenes(config.imagenesPath), reloj,
+    }),
+    finanzas: crearServicioFinanzas({ db, pagos: repoPagos, offsetZonaHoraria: config.offsetZonaHoraria, reloj }),
+  };
+}
 
-export async function createApp({ db, config }) {
+export async function createApp({ db, config, reloj }) {
   const app = express();
+  const servicios = crearServicios({ db, config, reloj });
   app.disable('x-powered-by');
   // No se registran cuerpos, contraseñas, tokens ni encabezados.
-  app.use(cors({ origin: config.corsOrigins.length ? config.corsOrigins : true }));
-  app.use(express.json({ limit: '8kb' }));
+  app.use(cors({ origin: config.corsOrigins.length ? config.corsOrigins : true, exposedHeaders: ['Location'] }));
+  app.use(express.json({ limit: '16kb' }));
   app.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     res.set('X-Content-Type-Options', 'nosniff');
@@ -29,6 +56,7 @@ export async function createApp({ db, config }) {
 
   // Un hash de respaldo hace el mismo trabajo criptográfico si el correo no existe.
   const dummyHash = await hashPassword('cuenta-inexistente');
+  const buscarIntegrante = db.prepare('SELECT id, password_hash FROM integrantes WHERE correo = ?');
   app.post('/auth/login', rateLimit({
     windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' },
@@ -38,40 +66,22 @@ export async function createApp({ db, config }) {
         !correo.trim() || correo.length > 254 || !password || password.length > 256) {
       return res.status(400).json({ message: 'Ingresa correo y contraseña válidos.' });
     }
-    const member = db.prepare('SELECT id, password_hash FROM integrantes WHERE correo = ?')
-      .get(correo.trim().toLowerCase());
+    const member = buscarIntegrante.get(correo.trim().toLowerCase());
     const valid = await verifyPassword(password, member?.password_hash || dummyHash);
     if (!member || !valid) return res.status(401).json({ message: 'Correo o contraseña incorrectos.' });
-    const accessToken = jwt.sign({}, config.jwtSecret, {
-      algorithm: 'HS256', subject: String(member.id), expiresIn: config.tokenTtlSeconds, issuer, audience,
-    });
-    return res.json({ accessToken, tokenType: 'Bearer', expiresIn: config.tokenTtlSeconds });
+    return res.json({ accessToken: firmarToken(member.id, config), tokenType: 'Bearer', expiresIn: config.tokenTtlSeconds });
   });
 
-  app.get('/auth/me', (req, res) => {
-    const unauthorized = () => res.status(401).set('WWW-Authenticate', 'Bearer')
-      .json({ message: 'Sesión no válida o vencida. Inicia sesión nuevamente.' });
-    const match = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') || '');
-    if (!match) return unauthorized();
-    let claims;
-    try {
-      claims = jwt.verify(match[1], config.jwtSecret, { algorithms: ['HS256'], issuer, audience });
-    } catch {
-      return unauthorized();
-    }
-    if (typeof claims !== 'object' || !claims.exp || !/^\d+$/.test(claims.sub || '')) return unauthorized();
-    const id = Number(claims.sub);
-    if (!Number.isSafeInteger(id) || id < 1) return unauthorized();
-    const member = db.prepare('SELECT id, nombre, correo FROM integrantes WHERE id = ?').get(id);
-    return member ? res.json(member) : unauthorized();
-  });
+  // Todo lo que sigue exige un token válido.
+  const privado = Router();
+  privado.use(requerirAutenticacion({ db, config }));
+  privado.get('/auth/me', (req, res) => res.json(req.integrante));
+  privado.use('/clientes', rutasClientes(servicios.clientes));
+  privado.use('/pedidos', rutasImagenes(servicios.imagenes, config), rutasPedidos(servicios));
+  privado.get('/finanzas/resumen', (req, res) => res.json(servicios.finanzas.resumen(req.query)));
+  app.use(privado);
 
-  app.use((_req, res) => res.status(404).json({ message: 'Ruta no encontrada.' }));
-  app.use((error, _req, res, _next) => {
-    if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'JSON inválido.' });
-    if (error.type === 'entity.too.large') return res.status(413).json({ message: 'Solicitud demasiado grande.' });
-    // No imprimir error: podría incluir datos recibidos del cliente.
-    return res.status(500).json({ message: 'No se pudo procesar la solicitud.' });
-  });
+  app.use(rutaNoEncontrada);
+  app.use(manejadorErrores);
   return app;
 }
