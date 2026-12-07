@@ -27,7 +27,7 @@ export default function MenuInferior({ pantallaActual, setPantallaActual, compac
 
   return (
     <SafeAreaView
-      edges={compacto ? ['bottom', 'left', 'right'] : []}
+      edges={['bottom', 'left', 'right']}
       style={[styles.menu, compacto && styles.menuCompacto]}
       accessibilityRole="tablist"
       accessibilityLabel="Navegación principal"
