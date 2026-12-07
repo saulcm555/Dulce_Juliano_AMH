@@ -92,13 +92,20 @@ export const montoEnCentavos = ({ permitirCero = false } = {}) => (valor) => {
   return centavos;
 };
 
+/** Date convierte "30 de febrero" en "2 de marzo" sin avisar; aquí se rechaza. */
+function esDiaReal(valor) {
+  const [anio, mes, dia] = valor.slice(0, 10).split('-').map(Number);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  return fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia;
+}
+
 /** Fecha y hora ISO 8601 con zona (Z o ±hh:mm) → ISO en UTC. */
 export const fechaHora = () => (valor) => {
   if (typeof valor !== 'string' || !FECHA_ISO_CON_ZONA.test(valor)) {
     throw new ErrorDeCampo('Usa fecha y hora ISO 8601 con zona, por ejemplo 2026-12-24T15:00:00-05:00.');
   }
   const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) throw new ErrorDeCampo('La fecha no existe.');
+  if (Number.isNaN(fecha.getTime()) || !esDiaReal(valor)) throw new ErrorDeCampo('La fecha no existe.');
   return fecha.toISOString();
 };
 
