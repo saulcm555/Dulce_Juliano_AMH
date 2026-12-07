@@ -11,7 +11,7 @@ const RUTAS_PRIVADAS = [
   ['GET', '/auth/me'], ['GET', '/clientes'], ['POST', '/clientes'], ['GET', '/clientes/{id}'], ['PATCH', '/clientes/{id}'],
   ['DELETE', '/clientes/{id}'], ['GET', '/pedidos'], ['POST', '/pedidos'], ['GET', '/pedidos/{id}'], ['PATCH', '/pedidos/{id}'],
   ['PATCH', '/pedidos/{id}/estado'], ['GET', '/pedidos/{id}/pagos'], ['POST', '/pedidos/{id}/pagos'],
-  ['DELETE', '/pedidos/{id}/pagos/{pagoId}'], ['PUT', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/pedidos/{id}/imagenes/{tipo}'],
+  ['POST', '/pedidos/{id}/pagos/{pagoId}/anulacion'], ['PUT', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/pedidos/{id}/imagenes/{tipo}'],
   ['DELETE', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/finanzas/resumen'],
 ];
 const concreta = (ruta) => ruta.replace('{tipo}', 'referencia').replace(/\{\w+\}/g, '1');

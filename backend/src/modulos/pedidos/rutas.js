@@ -27,9 +27,8 @@ export function rutasPedidos({ pedidos, pagos }) {
     const pago = pagos.registrar(idPedido(req), req.body, req.integrante);
     res.status(201).json(pago);
   });
-  router.delete('/:id/pagos/:pagoId', (req, res) => {
-    pagos.eliminar(idPedido(req), idDeRuta(req.params.pagoId, 'pago'));
-    res.status(204).end();
+  router.post('/:id/pagos/:pagoId/anulacion', (req, res) => {
+    res.json(pagos.anular(idPedido(req), idDeRuta(req.params.pagoId, 'pago'), req.body, req.integrante));
   });
 
   return router;

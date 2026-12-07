@@ -1,11 +1,11 @@
 import { patronContiene } from '../../compartido/texto.js';
 
-// El monto pagado sale siempre de la suma de pagos: no hay una columna que pueda desincronizarse.
+// El monto pagado sale siempre de la suma de pagos vigentes (no anulados): no hay una columna que pueda desincronizarse.
 const BASE = `
   WITH base AS (
     SELECT p.*, c.nombre_completo AS cliente_nombre, c.telefono AS cliente_telefono,
       c.nombre_busqueda AS cliente_busqueda, i.nombre AS creado_por_nombre,
-      COALESCE((SELECT sum(g.monto_centavos) FROM pagos g WHERE g.pedido_id = p.id), 0) AS pagado_centavos
+      COALESCE((SELECT sum(g.monto_centavos) FROM pagos g WHERE g.pedido_id = p.id AND g.anulado_en IS NULL), 0) AS pagado_centavos
     FROM pedidos p
     JOIN clientes c ON c.id = p.cliente_id
     JOIN integrantes i ON i.id = p.creado_por

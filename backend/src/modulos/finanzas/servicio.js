@@ -18,7 +18,7 @@ const claveMes = (anio, mes) => `${anio}-${String(mes + 1).padStart(2, '0')}`;
 export function crearServicioFinanzas({ db, pagos, offsetZonaHoraria, reloj = () => new Date() }) {
   const offsetMs = aMinutos(offsetZonaHoraria) * 60 * 1000;
   const saldos = db.prepare(`SELECT count(*) AS activos, COALESCE(sum(saldo), 0) AS saldo, COALESCE(sum(saldo > 0), 0) AS con_saldo
-    FROM (SELECT max(p.costo_total_centavos - COALESCE((SELECT sum(g.monto_centavos) FROM pagos g WHERE g.pedido_id = p.id), 0), 0) AS saldo
+    FROM (SELECT max(p.costo_total_centavos - COALESCE((SELECT sum(g.monto_centavos) FROM pagos g WHERE g.pedido_id = p.id AND g.anulado_en IS NULL), 0), 0) AS saldo
           FROM pedidos p WHERE p.estado IN (${ACTIVOS_SQL}))`);
   const inicioDeMesUtc = (anio, mes) => new Date(Date.UTC(anio, mes, 1) - offsetMs).toISOString();
 

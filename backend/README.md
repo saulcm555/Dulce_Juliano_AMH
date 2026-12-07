@@ -25,7 +25,7 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 | `POST /pedidos` | Crea el pedido con `anticipo` opcional `{monto, metodo}` en la misma transacción. |
 | `GET /pedidos/{id}` · `PATCH /pedidos/{id}` | Detalle con `pagos`. Editar solo si no está entregado ni cancelado. |
 | `PATCH /pedidos/{id}/estado` | `{estado}` según el flujo de abajo. |
-| `GET/POST /pedidos/{id}/pagos` · `DELETE /pedidos/{id}/pagos/{pagoId}` | Abonos. Borrar sirve para corregir un pago mal registrado. |
+| `GET/POST /pedidos/{id}/pagos` · `POST /pedidos/{id}/pagos/{pagoId}/anulacion` | Abonos. Un pago mal registrado se anula con `{motivo}`; nunca se borra. |
 | `PUT/GET/DELETE /pedidos/{id}/imagenes/{referencia\|comprobante}` | Multipart, campo `imagen`. JPG, PNG o WEBP de hasta 5 MB. |
 | `GET /finanzas/resumen?meses=6` | Cobrado del mes, saldo pendiente, pedidos activos e ingresos por mes. |
 
@@ -47,7 +47,9 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 - **Dinero:** la API recibe y devuelve dólares con hasta 2 decimales; internamente se guardan centavos enteros. `montoPagado`, `saldoPendiente` y `estadoPago` se calculan a partir de los pagos, nunca se envían.
 - **Fechas:** ISO 8601 con zona (`2027-01-10T14:00:00-05:00`). Las respuestas vienen en UTC (`...Z`). La entrega debe ser futura al crear o cambiarla. Un pago puede tener fecha pasada, pero no futura.
 - **Estados:** `pendiente → en_proceso → listo → entregado`. Se puede retroceder un paso y cancelar mientras no esté entregado. Para entregar, el saldo debe ser 0. `entregado` y `cancelado` son finales: no se editan ni aceptan pagos. Un pedido cancelado tiene saldo 0.
-- **Pagos:** no pueden superar el saldo. El `tipo` se deduce: el primer pago es `anticipo`, el que completa el costo es `liquidacion` y el resto son `abono`.
+- **Pagos:** no pueden superar el saldo. El `tipo` se deduce de los pagos vigentes: el primero es `anticipo`, el que completa el costo es `liquidacion` y el resto son `abono`.
+- **Anulación:** los pagos no se borran ni se editan. La API lo valida y la base lo repite con triggers: la única modificación posible es pasar de vigente a anulado, de una vez, con fecha, responsable y motivo, y solo en pedidos no finalizados. Los triggers frenan errores o SQL escrito a mano, pero no son una barrera de seguridad: quien tenga acceso al archivo `.sqlite` puede quitarlos. Un pago mal registrado se anula con un motivo: queda en el historial con `anulacion: {fecha, motivo, anuladoPor}`, `tipo: null`, y deja de sumar al pedido y a Finanzas. Es definitiva y solo se permite en pedidos no finalizados. Para corregir un monto: anular y registrar otro.
+- **Pendiente de definir con el negocio:** reembolsos de pedidos cancelados. Hoy el dinero cobrado de un pedido cancelado sigue contando como ingreso.
 - **Código del pedido:** `DJ-` + (1000 + id). Se puede buscar con `busqueda=DJ-1001`.
 - **Imágenes:** el formato se comprueba por el contenido, no por la extensión. Se guardan con nombres aleatorios en `IMAGENES_PATH`. Para mostrarlas en React Native: `<Image source={{ uri: API_URL + pedido.imagenes.referencia, headers: { Authorization: `Bearer ${token}` } }} />`.
 - **Finanzas:** los meses se cortan con la hora del negocio (`OFFSET_ZONA_HORARIA`, por defecto `-05:00`).

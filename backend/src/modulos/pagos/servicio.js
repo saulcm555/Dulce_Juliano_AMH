@@ -1,10 +1,14 @@
 import { esFinal, METODOS_PAGO } from '../../compartido/estados.js';
 import { transaccion } from '../../database.js';
 import { conflicto, datosInvalidos, noEncontrado } from '../../http/errores.js';
-import { centavosADolares, enumeracion, fechaHora, montoEnCentavos, opcional, textoLargo, validar } from '../../http/validacion.js';
+import {
+  centavosADolares, enumeracion, fechaHora, montoEnCentavos, opcional, texto, textoLargo, validar,
+} from '../../http/validacion.js';
 
 // Margen por relojes desfasados entre el teléfono y el servidor.
 const TOLERANCIA_FUTURO_MS = 5 * 60 * 1000;
+
+const REGLAS_ANULACION = { motivo: texto({ min: 3, max: 300 }) };
 
 export const REGLAS_PAGO = {
   monto: montoEnCentavos(),
@@ -14,14 +18,20 @@ export const REGLAS_PAGO = {
 };
 
 /**
- * El tipo no se guarda: se deduce del orden. El primero es anticipo, el que completa el
- * costo es liquidación y el resto abonos. Así sigue siendo correcto si se borra un pago.
+ * El tipo no se guarda: se deduce del orden de los pagos vigentes. El primero es anticipo,
+ * el que completa el costo es liquidación y el resto abonos. Un pago anulado no tiene tipo
+ * y no cuenta, así los demás se reclasifican solos.
  */
 function conTipo(filas, costoTotalCentavos) {
   let acumulado = 0;
-  return filas.map((fila, indice) => {
-    acumulado += fila.monto_centavos;
-    const tipo = acumulado >= costoTotalCentavos ? 'liquidacion' : indice === 0 ? 'anticipo' : 'abono';
+  let vigentes = 0;
+  return filas.map((fila) => {
+    let tipo = null;
+    if (!fila.anulado_en) {
+      acumulado += fila.monto_centavos;
+      tipo = acumulado >= costoTotalCentavos ? 'liquidacion' : vigentes === 0 ? 'anticipo' : 'abono';
+      vigentes += 1;
+    }
     return {
       id: fila.id,
       pedidoId: fila.pedido_id,
@@ -31,6 +41,9 @@ function conTipo(filas, costoTotalCentavos) {
       fechaPago: fila.fecha_pago,
       notas: fila.notas,
       recibidoPor: { id: fila.recibido_por, nombre: fila.recibido_por_nombre },
+      anulacion: fila.anulado_en
+        ? { fecha: fila.anulado_en, motivo: fila.motivo_anulacion, anuladoPor: { id: fila.anulado_por, nombre: fila.anulado_por_nombre } }
+        : null,
     };
   });
 }
@@ -78,13 +91,18 @@ export function crearServicioPagos({ db, repositorio, pedidos, reloj = () => new
       return listar(pedidoId).find((pago) => pago.id === id);
     },
 
-    eliminar(pedidoId, pagoId) {
+    /** Anula un pago registrado por error. El pago se conserva para auditoría y deja de sumar. */
+    anular(pedidoId, pagoId, cuerpo, integrante) {
+      const { motivo } = validar(cuerpo, REGLAS_ANULACION);
       transaccion(db, () => {
         const pedido = pedidoExistente(pedidoId);
-        if (!repositorio.buscar(pagoId, pedidoId)) throw noEncontrado('Pago');
-        if (esFinal(pedido.estado)) throw conflicto(`No se pueden modificar pagos de un pedido ${pedido.estado}.`);
-        repositorio.eliminar(pagoId);
+        const pago = repositorio.buscar(pagoId, pedidoId);
+        if (!pago) throw noEncontrado('Pago');
+        if (pago.anulado_en) throw conflicto('El pago ya estaba anulado.');
+        if (esFinal(pedido.estado)) throw conflicto(`No se pueden anular pagos de un pedido ${pedido.estado}.`);
+        repositorio.anular({ id: pagoId, motivo, anuladoPor: integrante.id, ahora: reloj().toISOString() });
       });
+      return listar(pedidoId).find((pago) => pago.id === pagoId);
     },
   };
 }

@@ -155,8 +155,13 @@ export const openapi = {
         properties: {
           id: { type: 'integer' }, pedidoId: { type: 'integer' }, monto: { type: 'number' },
           metodo: { type: 'string', enum: METODOS_PAGO },
-          tipo: { type: 'string', enum: ['anticipo', 'abono', 'liquidacion'], description: 'Se deduce del orden: el primero es anticipo y el que completa el costo, liquidación' },
+          tipo: nulo({ type: 'string', enum: ['anticipo', 'abono', 'liquidacion'], description: 'Se deduce del orden de los pagos vigentes: el primero es anticipo y el que completa el costo, liquidación. null si está anulado.' }),
           fechaPago: fecha(), notas: nulo({ type: 'string' }), recibidoPor: ref('Integrante'),
+          anulacion: {
+            type: 'object', nullable: true, description: 'null si el pago está vigente',
+            required: ['fecha', 'motivo', 'anuladoPor'],
+            properties: { fecha: fecha(), motivo: { type: 'string', minLength: 3, maxLength: 300 }, anuladoPor: ref('Integrante') },
+          },
         },
       },
       ResumenFinanzas: {
@@ -269,11 +274,13 @@ export const openapi = {
         responses: { 201: ok('Pago registrado', ref('Pago')), ...errores, ...noExiste, 409: error('Supera el saldo o el pedido está finalizado') },
       },
     },
-    '/pedidos/{id}/pagos/{pagoId}': {
+    '/pedidos/{id}/pagos/{pagoId}/anulacion': {
       parameters: [parametroId('id', 'Id del pedido'), parametroId('pagoId', 'Id del pago')],
-      delete: {
-        tags: ['Pagos'], summary: 'Eliminar un pago registrado por error', ...privado,
-        responses: { 204: sinContenido, ...errores, ...noExiste, 409: error('Pedido finalizado') },
+      post: {
+        tags: ['Pagos'], summary: 'Anular un pago registrado por error', ...privado,
+        description: 'Los pagos no se borran. El pago anulado sigue en el historial con `anulacion` (fecha, motivo y quién lo anuló), deja de sumar al monto pagado y a Finanzas, y no tiene `tipo`. La anulación es definitiva; para corregir un monto, anula y registra otro pago.',
+        requestBody: cuerpo({ type: 'object', additionalProperties: false, required: ['motivo'], properties: { motivo: { type: 'string', minLength: 3, maxLength: 300, example: 'Monto digitado por error' } } }),
+        responses: { 200: ok('Pago anulado', ref('Pago')), ...errores, ...noExiste, 409: error('Ya estaba anulado o el pedido está finalizado') },
       },
     },
     '/pedidos/{id}/imagenes/{tipo}': {

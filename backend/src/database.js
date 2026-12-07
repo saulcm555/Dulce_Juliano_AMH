@@ -8,7 +8,7 @@ import { hashPassword } from './passwords.js';
  * existente (solo con integrantes) se actualiza sin perder datos. Nunca editar una
  * migración publicada: agregar una nueva al final.
  */
-const MIGRACIONES = [
+export const MIGRACIONES = [
   `CREATE TABLE IF NOT EXISTS integrantes (
      id INTEGER PRIMARY KEY,
      nombre TEXT NOT NULL,
@@ -62,6 +62,40 @@ const MIGRACIONES = [
    );
    CREATE INDEX pagos_pedido ON pagos (pedido_id);
    CREATE INDEX pagos_fecha ON pagos (fecha_pago);`,
+  // Un pago mal registrado se anula, no se borra: queda quién, cuándo y por qué.
+  // Los triggers repiten las reglas de la API para que tampoco se rompan con SQL a mano.
+  // No son una frontera de seguridad: quien tenga el archivo puede borrarlos.
+  `ALTER TABLE pagos ADD COLUMN anulado_en TEXT;
+   ALTER TABLE pagos ADD COLUMN anulado_por INTEGER REFERENCES integrantes(id);
+   ALTER TABLE pagos ADD COLUMN motivo_anulacion TEXT;
+   CREATE TRIGGER pagos_sin_borrado BEFORE DELETE ON pagos
+   BEGIN SELECT RAISE(ABORT, 'Los pagos no se borran; se anulan.'); END;
+   CREATE TRIGGER pagos_nacen_vigentes BEFORE INSERT ON pagos
+   WHEN NEW.anulado_en IS NOT NULL OR NEW.anulado_por IS NOT NULL OR NEW.motivo_anulacion IS NOT NULL
+   BEGIN SELECT RAISE(ABORT, 'Un pago se registra vigente; se anula después.'); END;
+   -- La única modificación posible es vigente -> anulado, completa y una sola vez.
+   CREATE TRIGGER pagos_solo_anulacion BEFORE UPDATE ON pagos
+   BEGIN
+     SELECT CASE
+       WHEN OLD.anulado_en IS NOT NULL
+         THEN RAISE(ABORT, 'El pago ya estaba anulado.')
+       WHEN NEW.id IS NOT OLD.id OR NEW.pedido_id IS NOT OLD.pedido_id
+         OR NEW.monto_centavos IS NOT OLD.monto_centavos OR NEW.metodo IS NOT OLD.metodo
+         OR NEW.fecha_pago IS NOT OLD.fecha_pago OR NEW.notas IS NOT OLD.notas
+         OR NEW.recibido_por IS NOT OLD.recibido_por OR NEW.creado_en IS NOT OLD.creado_en
+         THEN RAISE(ABORT, 'Los datos de un pago no se modifican; anúlalo y registra otro.')
+       -- SQLite normaliza fechas imposibles (30 de febrero -> 2 de marzo): se exige que la
+       -- fecha ya esté en la forma canónica de toISOString(), así un día inexistente no coincide.
+       WHEN NEW.anulado_en IS NULL OR NEW.anulado_en IS NOT strftime('%Y-%m-%dT%H:%M:%fZ', NEW.anulado_en)
+         OR NEW.motivo_anulacion IS NULL OR length(trim(NEW.motivo_anulacion)) NOT BETWEEN 3 AND 300
+         THEN RAISE(ABORT, 'La anulación requiere fecha ISO UTC válida y motivo de 3 a 300 caracteres.')
+       -- Se comprueba aquí y no solo con la clave foránea, que una conexión puede desactivar.
+       WHEN NOT EXISTS (SELECT 1 FROM integrantes WHERE id = NEW.anulado_por)
+         THEN RAISE(ABORT, 'El responsable de la anulación no existe.')
+       WHEN (SELECT estado FROM pedidos WHERE id = OLD.pedido_id) IN ('entregado', 'cancelado')
+         THEN RAISE(ABORT, 'No se anulan pagos de un pedido entregado o cancelado.')
+     END;
+   END;`,
 ];
 
 export function openDatabase(filename) {

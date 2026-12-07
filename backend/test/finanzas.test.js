@@ -28,19 +28,21 @@ describe('resumen financiero', () => {
     await entorno.crearPedido({ costoTotal: 80 });
     await pagar(1, 20, '2026-11-30T21:00:00-05:00'); // 1 de diciembre en UTC, pero noviembre en Ecuador
     await pagar(1, 30, '2026-12-05T10:00:00-05:00');
-    await pagar(2, 30, '2026-12-06T10:00:00-05:00');
+    await pagar(2, 25, '2026-12-06T10:00:00-05:00');
     await pagar(3, 10, '2026-10-15T10:00:00-05:00');
     await entorno.api('PATCH', '/pedidos/3/estado', { estado: 'cancelado' });
+    await pagar(2, 5, '2026-12-06T11:00:00-05:00');
+    await entorno.api('POST', '/pedidos/2/pagos/5/anulacion', { motivo: 'Registrado dos veces' });
 
     const { body } = await entorno.api('GET', '/finanzas/resumen?meses=2');
-    assert.equal(body.cobradoMesActual, 60);
-    assert.equal(body.saldoPendiente, 50, 'solo el pedido 1; el cancelado no cuenta');
+    assert.equal(body.cobradoMesActual, 55);
+    assert.equal(body.saldoPendiente, 55, 'pedidos 1 (50) y 2 (5, por el pago anulado); el cancelado no cuenta');
     assert.equal(body.pedidosActivos, 2);
-    assert.equal(body.pedidosConSaldo, 1);
+    assert.equal(body.pedidosConSaldo, 2);
     assert.deepEqual(body.ingresosMensuales, [
       { mes: '2026-11', ingresoTotal: 20, cantidadPagos: 1 },
-      { mes: '2026-12', ingresoTotal: 60, cantidadPagos: 2 },
-    ], 'el pago de octubre queda fuera del rango');
+      { mes: '2026-12', ingresoTotal: 55, cantidadPagos: 2 },
+    ], 'el pago de octubre queda fuera del rango y el anulado no cuenta');
   });
 
   it('cruza el cambio de año y valida el parámetro meses', async () => {
