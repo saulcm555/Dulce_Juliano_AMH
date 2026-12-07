@@ -1,4 +1,4 @@
-# Dulce Juliano · autenticación propia
+# Dulce Juliano
 
 Esta rama integra el backend de autenticación y el login móvil sobre `Stalin/Publicaciones-api`. No requiere instalar un servidor de base de datos: SQLite se crea como archivo local. Requisito: **Node.js 22.14 o superior** y npm. Node 22 puede mostrar un aviso experimental de su módulo SQLite.
 
@@ -12,7 +12,13 @@ npm run backend:install
 npm run backend:setup
 ```
 
-El último comando genera `backend/.env` con una clave de firma y una contraseña aleatorias, y crea el integrante de laboratorio. Repetirlo conserva la configuración y actualiza la misma cuenta sin duplicarla. **La contraseña se consulta en `LAB_PASSWORD` dentro de ese archivo local; no se imprime en consola.** El correo está en `LAB_EMAIL` y el nombre en `LAB_NAME`.
+Opcional, para tener clientes y pedidos de ejemplo (solo actúa si la base no tiene clientes):
+
+```sh
+npm run backend:demo
+```
+
+`backend:setup` genera `backend/.env` con una clave de firma y una contraseña aleatorias, y crea el integrante de laboratorio. Repetirlo conserva la configuración y actualiza la misma cuenta sin duplicarla. **La contraseña se consulta en `LAB_PASSWORD` dentro de ese archivo local; no se imprime en consola.** El correo está en `LAB_EMAIL` y el nombre en `LAB_NAME`.
 
 Configura el destino (elige un solo comando):
 
@@ -63,6 +69,8 @@ La URL está únicamente en `.env` (`EXPO_PUBLIC_API_URL`); el código la lee en
 | Otro puerto | `PORT` en `backend/.env`, reiniciar API y configurar la URL de la app con ese puerto. |
 | Limitar orígenes web | `CORS_ORIGINS` en `backend/.env`, separados por coma. Vacío permite desarrollo web. |
 | Cambiar base SQLite | `DATABASE_PATH` en `backend/.env`; luego repetir setup. |
+| Imágenes de pedidos | `IMAGENES_PATH` (carpeta) y `MAX_IMAGEN_MB` (tamaño máximo, 5 por defecto) en `backend/.env`. |
+| Zona horaria de Finanzas | `OFFSET_ZONA_HORARIA` en `backend/.env` (`-05:00` para Ecuador continental). |
 
 Las contraseñas se almacenan como hashes scrypt con sal. Los JWT usan HS256 y verifican firma, algoritmo, emisor, audiencia y vencimiento. El servidor solo devuelve `id`, `nombre`, `correo` en el perfil. Hay límite de 30 intentos de login por IP cada 15 minutos; `429` implica esperar o reiniciar la API de laboratorio.
 
@@ -101,4 +109,4 @@ Para la revisión en un dispositivo real, completa esta lista (las pruebas autom
 
 SecureStore está incluido en Expo Go para esta prueba; builds propios deben recompilarse para incorporar el plugin. No se publican builds, actualizaciones ni ramas desde estos comandos.
 
-Consulta el [contrato del backend](backend/README.md) para la entrega al integrante 3.
+Consulta el [contrato del backend](backend/README.md): endpoints de clientes, pedidos, pagos, imágenes y finanzas, reglas de negocio y ejemplos para consumirlos desde la app.

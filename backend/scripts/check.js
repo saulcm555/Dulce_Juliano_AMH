@@ -21,9 +21,17 @@ try {
   assert.deepEqual(Object.keys(perfil).sort(), ['correo', 'id', 'nombre']);
   assert.equal(perfil.correo, process.env.LAB_EMAIL.trim().toLowerCase());
   assert.equal((await fetch(`${baseUrl}/auth/me`, { signal: AbortSignal.timeout(15000) })).status, 401);
+  // Solo lecturas: la comprobación no crea ni modifica datos del negocio.
+  const conToken = (ruta) => fetch(`${baseUrl}${ruta}`, {
+    headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000),
+  });
+  for (const ruta of ['/clientes?limite=1', '/pedidos?limite=1', '/finanzas/resumen']) {
+    assert.equal((await conToken(ruta)).status, 200);
+    assert.equal((await fetch(`${baseUrl}${ruta}`, { signal: AbortSignal.timeout(15000) })).status, 401);
+  }
   assert.equal((await login('')).status, 400);
   assert.equal((await login('credencial-incorrecta-de-comprobacion')).status, 401);
-  console.log(`Comprobación correcta en ${baseUrl}: health 200, login 200, perfil 200 con token, perfil 401 sin token y credenciales incorrectas 401.`);
+  console.log(`Comprobación correcta en ${baseUrl}: health, login, perfil, clientes, pedidos y finanzas responden 200 con token y 401 sin él; credenciales incorrectas 401.`);
 } catch {
   console.error('La comprobación falló. Revisa que la API esté iniciada, la URL y la cuenta de backend/.env. No se imprimen credenciales ni respuestas.');
   process.exitCode = 1;

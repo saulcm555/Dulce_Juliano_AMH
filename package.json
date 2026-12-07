@@ -41,6 +41,7 @@
     "typecheck": "tsc --noEmit",
     "backend:install": "npm ci --prefix backend",
     "backend:setup": "npm run setup --prefix backend",
+    "backend:demo": "npm run demo --prefix backend",
     "backend:start": "npm start --prefix backend",
     "backend:test": "npm test --prefix backend",
     "backend:check": "npm run check --prefix backend",

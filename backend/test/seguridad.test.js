@@ -6,21 +6,34 @@ let entorno;
 beforeEach(async () => { entorno = await iniciarEntorno(); });
 afterEach(() => entorno.cerrar());
 
+// Rutas tal como aparecen en OpenAPI; para llamarlas se reemplazan los parámetros.
 const RUTAS_PRIVADAS = [
-  ['GET', '/auth/me'], ['GET', '/clientes'], ['POST', '/clientes'], ['GET', '/clientes/1'], ['PATCH', '/clientes/1'],
-  ['DELETE', '/clientes/1'], ['GET', '/pedidos'], ['POST', '/pedidos'], ['GET', '/pedidos/1'], ['PATCH', '/pedidos/1'],
-  ['PATCH', '/pedidos/1/estado'], ['GET', '/pedidos/1/pagos'], ['POST', '/pedidos/1/pagos'],
-  ['DELETE', '/pedidos/1/pagos/1'], ['PUT', '/pedidos/1/imagenes/referencia'], ['GET', '/pedidos/1/imagenes/referencia'],
-  ['DELETE', '/pedidos/1/imagenes/referencia'], ['GET', '/finanzas/resumen'],
+  ['GET', '/auth/me'], ['GET', '/clientes'], ['POST', '/clientes'], ['GET', '/clientes/{id}'], ['PATCH', '/clientes/{id}'],
+  ['DELETE', '/clientes/{id}'], ['GET', '/pedidos'], ['POST', '/pedidos'], ['GET', '/pedidos/{id}'], ['PATCH', '/pedidos/{id}'],
+  ['PATCH', '/pedidos/{id}/estado'], ['GET', '/pedidos/{id}/pagos'], ['POST', '/pedidos/{id}/pagos'],
+  ['DELETE', '/pedidos/{id}/pagos/{pagoId}'], ['PUT', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/pedidos/{id}/imagenes/{tipo}'],
+  ['DELETE', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/finanzas/resumen'],
 ];
+const concreta = (ruta) => ruta.replace('{tipo}', 'referencia').replace(/\{\w+\}/g, '1');
 
 describe('seguridad de la API', () => {
   it('todas las rutas de negocio exigen token', async () => {
-    for (const [metodo, ruta] of RUTAS_PRIVADAS) {
+    for (const [metodo, plantilla] of RUTAS_PRIVADAS) {
+      const ruta = concreta(plantilla);
       for (const token of [null, 'invalido']) {
         const respuesta = await entorno.api(metodo, ruta, metodo === 'GET' || metodo === 'DELETE' ? undefined : {}, { token });
         assert.equal(respuesta.status, 401, `${metodo} ${ruta}`);
       }
+    }
+  });
+
+  it('Swagger documenta cada ruta privada con autenticación Bearer', async () => {
+    const contrato = (await entorno.api('GET', '/openapi.json', undefined, { token: null })).body;
+    for (const [metodo, ruta] of RUTAS_PRIVADAS) {
+      const operacion = contrato.paths[ruta]?.[metodo.toLowerCase()];
+      assert.ok(operacion, `${metodo} ${ruta} falta en OpenAPI`);
+      assert.deepEqual(operacion.security, [{ bearerAuth: [] }], `${metodo} ${ruta}`);
+      assert.ok(operacion.responses[401], `${metodo} ${ruta} documenta 401`);
     }
   });
 
