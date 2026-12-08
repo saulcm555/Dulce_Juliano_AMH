@@ -6,6 +6,7 @@ import NuevoPedidoModal from './src/components/NuevoPedidoModal';
 import Titulo from './src/components/Titulo';
 import { SolicitudesProvider } from './src/contexto/SolicitudesContext';
 import { CierreSesionContext, useSesion } from './src/contexto/AccesoLocal';
+import { NegocioProvider } from './src/contexto/NegocioContext';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
 import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
@@ -52,17 +53,19 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SolicitudesProvider>
-        <View style={[styles.contenedor, pantallaNueva && styles.contenedorCrema]}>
-          <View style={styles.pantalla}>{pantalla}</View>
-          <MenuInferior
-            pantallaActual={pantallaActual}
-            setPantallaActual={setPantallaActual}
-            compacto={pantallaNueva}
-          />
-          {registroAbierto && <NuevoPedidoModal alCerrar={() => setRegistroAbierto(false)} />}
-        </View>
-      </SolicitudesProvider>
+      <NegocioProvider>
+        <SolicitudesProvider>
+          <View style={[styles.contenedor, pantallaNueva && styles.contenedorCrema]}>
+            <View style={styles.pantalla}>{pantalla}</View>
+            <MenuInferior
+              pantallaActual={pantallaActual}
+              setPantallaActual={setPantallaActual}
+              compacto={pantallaNueva}
+            />
+            {registroAbierto && <NuevoPedidoModal alCerrar={() => setRegistroAbierto(false)} />}
+          </View>
+        </SolicitudesProvider>
+      </NegocioProvider>
     </SafeAreaProvider>
   );
 }
