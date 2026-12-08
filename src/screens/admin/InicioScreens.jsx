@@ -1,21 +1,19 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Link } from 'expo-router';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
+import EstadoLista from '../../components/EstadoLista';
 import TarjetaPedido from '../../components/TarjetaPedido';
 import Titulo from '../../components/Titulo';
+import { usePedidos } from '../../hooks/useDatosNegocio';
+import { ESTADOS_ACTIVOS } from '../../servicios/pedidos';
+import { filtrosDePestana } from '../../utils/filtrosPedidos';
+import { claveDelDia, formatoEntrega, textoProducto } from '../../utils/formato';
 
-const PROXIMO_PEDIDO = {
-  id: 'DJ-1048',
-  hora: '14:00 · Hoy',
-  cliente: 'María Zambrano',
-  producto: 'Pastel · Chocolate · 20 porciones',
-  detalle: 'Crema rosa; "Feliz cumple, Ana"',
-  estado: 'Pendiente',
-  saldo: 'Saldo $15,00',
-  registro: 'Registró Enny · WhatsApp',
-};
+/** Los dos pedidos por entregar más próximos, incluidos los atrasados. */
+const FILTRO_PROXIMOS = { estado: ESTADOS_ACTIVOS, limite: 2 };
 
 /**
  * @param {{
@@ -26,6 +24,15 @@ const PROXIMO_PEDIDO = {
  * }} props
  */
 export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, alCerrarSesion }) {
+  const dia = claveDelDia(new Date());
+  const filtroHoy = useMemo(() => filtrosDePestana('Hoy', dia, ''), [dia]);
+  const hoy = usePedidos(filtroHoy);
+  const proximos = usePedidos(FILTRO_PROXIMOS);
+
+  const entregasHoy = hoy.datos?.paginacion.total;
+  const porElaborar = hoy.datos?.datos.filter((p) => p.estado === 'pendiente' || p.estado === 'en_proceso').length;
+  const [proximo, despues] = proximos.datos?.datos ?? [];
+
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
       <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" alCerrarSesion={alCerrarSesion} />
@@ -34,35 +41,54 @@ export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, a
       <View style={styles.resumen}>
         <View style={styles.resumenItem}>
           <Text style={styles.resumenEtiqueta}>Entregas hoy</Text>
-          <Text style={styles.resumenNumero}>3</Text>
+          <Text style={styles.resumenNumero} accessibilityLabel={`Entregas hoy: ${entregasHoy ?? 'cargando'}`}>
+            {entregasHoy ?? '–'}
+          </Text>
         </View>
         <View style={styles.resumenItem}>
           <Text style={styles.resumenEtiqueta}>Aún por elaborar</Text>
-          <Text style={[styles.resumenNumero, styles.numeroVino]}>2</Text>
+          <Text
+            style={[styles.resumenNumero, styles.numeroVino]}
+            accessibilityLabel={`Aún por elaborar hoy: ${porElaborar ?? 'cargando'}`}
+          >
+            {porElaborar ?? '–'}
+          </Text>
         </View>
       </View>
+      {hoy.estado === 'error' ? <EstadoLista consulta={hoy} textoVacio="" /> : null}
 
-      <BotonPrincipal
-        texto="+ Registrar pedido"
-        estilo={styles.boton}
-        alPresionar={alRegistrarPedido}
-      />
+      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} alPresionar={alRegistrarPedido} />
 
       <View style={styles.filaTitulo}>
         <Text style={styles.subtitulo}>Próxima entrega</Text>
-        <Pressable onPress={irAPedidos}>
+        <Pressable onPress={irAPedidos} accessibilityRole="link">
           <Text style={styles.enlace}>Ver pedidos</Text>
         </Pressable>
       </View>
-      <TarjetaPedido pedido={PROXIMO_PEDIDO} />
 
-      <Pressable style={styles.siguiente}>
-        <View style={styles.siguienteTextos}>
-          <Text style={styles.siguienteTitulo}>Después · 17:00</Text>
-          <Text style={styles.siguienteDetalle}>Bocaditos salados · 60 unidades</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
-      </Pressable>
+      <EstadoLista
+        consulta={proximos}
+        textoCargando="Buscando la próxima entrega…"
+        textoVacio="No hay pedidos por entregar."
+      />
+      {proximo ? <TarjetaPedido pedido={proximo} /> : null}
+
+      {despues ? (
+        <Pressable
+          style={styles.siguiente}
+          onPress={irAPedidos}
+          accessibilityRole="link"
+          accessibilityLabel={`Después: ${despues.cliente.nombreCompleto}, ${formatoEntrega(despues.fechaEntrega)}`}
+        >
+          <View style={styles.siguienteTextos}>
+            <Text style={styles.siguienteTitulo}>Después · {formatoEntrega(despues.fechaEntrega)}</Text>
+            <Text style={styles.siguienteDetalle}>
+              {despues.cliente.nombreCompleto} · {textoProducto(despues)}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
+        </Pressable>
+      ) : null}
 
       <Link href="/publicaciones" asChild>
         <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Guía de pedidos">
@@ -146,14 +172,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#7A6A64',
     marginTop: 4,
-  },
-  sincronizado: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sincronizadoTexto: {
-    fontSize: 13,
-    color: '#2E6B3F',
-    marginLeft: 10,
   },
 });

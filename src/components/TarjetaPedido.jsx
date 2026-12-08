@@ -1,27 +1,57 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ETIQUETAS_ESTADO, estaAtrasado, formatoEntrega, textoProducto, textoSaldo,
+} from '../utils/formato';
 
-export default function TarjetaPedido({ pedido }) {
-  const estiloEtiqueta = pedido.estado === 'Listo' ? styles.etiquetaListo : styles.etiquetaPendiente;
-  const estiloTextoEtiqueta = pedido.estado === 'Listo' ? styles.textoListo : styles.textoPendiente;
+/** @typedef {import('../entidades/pedido').Pedido} Pedido */
+
+const COLORES_ESTADO = {
+  pendiente: { fondo: '#FCEBCB', texto: '#7A5A12' },
+  en_proceso: { fondo: '#F7E5E9', texto: '#8E3B4D' },
+  listo: { fondo: '#DCEFE0', texto: '#2E6B3F' },
+  entregado: { fondo: '#E8E4E2', texto: '#4F4440' },
+  cancelado: { fondo: '#E8E4E2', texto: '#4F4440' },
+};
+
+/**
+ * Tarjeta de un pedido de la API.
+ * @param {{ pedido: Pedido, ahora?: Date, alPresionar?: (pedido: Pedido) => void }} props
+ */
+function TarjetaPedido({ pedido, ahora, alPresionar }) {
+  const colores = COLORES_ESTADO[pedido.estado] ?? COLORES_ESTADO.pendiente;
+  const atrasado = estaAtrasado(pedido, ahora);
+  const estado = ETIQUETAS_ESTADO[pedido.estado] ?? pedido.estado;
+  const detalle = [pedido.especificaciones.relleno && `Relleno: ${pedido.especificaciones.relleno}`, pedido.especificaciones.diseno]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <Pressable style={styles.tarjeta}>
-      <Text style={styles.hora}>
-        {pedido.hora} · {pedido.id}
+    <Pressable
+      style={styles.tarjeta}
+      onPress={alPresionar ? () => alPresionar(pedido) : undefined}
+      disabled={!alPresionar}
+      accessibilityRole={alPresionar ? 'button' : undefined}
+      accessibilityLabel={`Pedido ${pedido.codigo} de ${pedido.cliente.nombreCompleto}, ${estado}${atrasado ? ', atrasado' : ''}`}
+    >
+      <Text style={[styles.hora, atrasado && styles.atrasado]}>
+        {atrasado ? 'Atrasado · ' : ''}{formatoEntrega(pedido.fechaEntrega, ahora)} · {pedido.codigo}
       </Text>
-      <Text style={styles.cliente}>{pedido.cliente}</Text>
-      <Text style={styles.producto}>{pedido.producto}</Text>
-      <Text style={styles.detalle}>{pedido.detalle}</Text>
+      <Text style={styles.cliente}>{pedido.cliente.nombreCompleto}</Text>
+      <Text style={styles.producto}>{textoProducto(pedido)}</Text>
+      {detalle ? <Text style={styles.detalle} numberOfLines={2}>{detalle}</Text> : null}
       <View style={styles.filaInferior}>
-        <View style={[styles.etiqueta, estiloEtiqueta]}>
-          <Text style={[styles.etiquetaTexto, estiloTextoEtiqueta]}>{pedido.estado}</Text>
+        <View style={[styles.etiqueta, { backgroundColor: colores.fondo }]}>
+          <Text style={[styles.etiquetaTexto, { color: colores.texto }]}>{estado}</Text>
         </View>
-        <Text style={styles.saldo}>{pedido.saldo}</Text>
+        <Text style={styles.saldo}>{textoSaldo(pedido)}</Text>
       </View>
-      <Text style={styles.registro}>{pedido.registro}</Text>
+      <Text style={styles.registro}>Registró {pedido.registradoPor.nombre}</Text>
     </Pressable>
   );
 }
+
+export default memo(TarjetaPedido);
 
 const styles = StyleSheet.create({
   tarjeta: {
@@ -35,6 +65,10 @@ const styles = StyleSheet.create({
   hora: {
     fontSize: 13,
     color: '#7A6A64',
+  },
+  atrasado: {
+    color: '#B3261E',
+    fontWeight: '600',
   },
   cliente: {
     fontSize: 22,
@@ -64,20 +98,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
   },
-  etiquetaPendiente: {
-    backgroundColor: '#FCEBCB',
-  },
-  etiquetaListo: {
-    backgroundColor: '#DCEFE0',
-  },
   etiquetaTexto: {
     fontSize: 13,
-  },
-  textoPendiente: {
-    color: '#7A5A12',
-  },
-  textoListo: {
-    color: '#2E6B3F',
   },
   saldo: {
     fontSize: 16,

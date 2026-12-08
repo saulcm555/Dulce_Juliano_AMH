@@ -12,7 +12,8 @@ import { useNegocio } from '../contexto/NegocioContext';
 /**
  * @template T
  * @typedef {Object} Consulta
- * @property {T | null} datos - Últimos datos recibidos. Se conservan mientras se recarga o si la recarga falla.
+ * @property {T | null} datos - Últimos datos de esta misma consulta. Se conservan mientras se recarga o si la
+ *   recarga falla; al cambiar la clave (otro filtro) se descartan para no mostrar datos que no corresponden.
  * @property {EstadoConsulta} estado
  * @property {string | null} error - Mensaje del último fallo, aunque haya datos anteriores.
  * @property {boolean} actualizando - Recargando con datos ya en pantalla.
@@ -42,7 +43,8 @@ export function useConsulta(clave, cargar, { esVacio = predeterminadoEsVacio } =
   // Cada carga tiene su identificador; mientras la respuesta guardada sea de otra, se está cargando.
   const solicitud = `${clave}#${version}#${reintentos}`;
   const [resultado, setResultado] = useState(
-    /** @type {{ datos: T | null, error: string | null, de: string | null }} */ ({ datos: null, error: null, de: null })
+    /** @type {{ clave: string | null, datos: T | null, error: string | null, de: string | null }} */
+    ({ clave: null, datos: null, error: null, de: null })
   );
   // La función cambia en cada render; se guarda aparte para que solo la solicitud decida cuándo recargar.
   const cargarActual = useRef(cargar);
@@ -54,22 +56,26 @@ export function useConsulta(clave, cargar, { esVacio = predeterminadoEsVacio } =
     let vigente = true;
     cargarActual.current()
       .then((datos) => {
-        if (vigente) setResultado({ datos, error: null, de: solicitud });
+        if (vigente) setResultado({ clave, datos, error: null, de: solicitud });
       })
       .catch((error) => {
         if (!vigente) return;
         revisarErrorSesion(error);
         const mensaje = error instanceof Error && error.message ? error.message : 'No se pudo cargar la información.';
-        setResultado((actual) => ({ datos: actual.datos, error: mensaje, de: solicitud }));
+        setResultado((actual) => ({
+          clave, datos: actual.clave === clave ? actual.datos : null, error: mensaje, de: solicitud,
+        }));
       });
     return () => {
       vigente = false;
     };
-  }, [solicitud, revisarErrorSesion]);
+  }, [clave, solicitud, revisarErrorSesion]);
 
   const reintentar = useCallback(() => setReintentos((actual) => actual + 1), []);
 
-  const { datos, error } = resultado;
+  const mismaClave = resultado.clave === clave;
+  const datos = mismaClave ? resultado.datos : null;
+  const error = mismaClave ? resultado.error : null;
   const cargando = resultado.de !== solicitud;
   /** @type {EstadoConsulta} */
   let estado;

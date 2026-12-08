@@ -1,82 +1,99 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
+import EstadoLista from '../../components/EstadoLista';
 import InputTexto from '../../components/InputTexto';
 import TarjetaPedido from '../../components/TarjetaPedido';
+import { usePedidos } from '../../hooks/useDatosNegocio';
+import { useValorDiferido } from '../../hooks/useValorDiferido';
+import { filtrosDePestana } from '../../utils/filtrosPedidos';
+import { claveDelDia, contar } from '../../utils/formato';
 
-const FILTROS = ['Activos', 'Hoy', 'Historial'];
+/** @typedef {import('../../utils/filtrosPedidos').Filtro} Filtro */
 
-const PEDIDOS = [
-  {
-    id: 'DJ-1048',
-    hora: '14:00 · Hoy',
-    cliente: 'María Zambrano',
-    producto: 'Pastel · Chocolate · 20 porciones',
-    detalle: 'Crema rosa; "Feliz cumple, Ana"',
-    estado: 'Pendiente',
-    saldo: 'Saldo $15,00',
-    registro: 'Registró Enny · WhatsApp',
-  },
-  {
-    id: 'DJ-1046',
-    hora: '17:00 · Hoy',
-    cliente: 'Diana Vera',
-    producto: 'Bocaditos · Salados · 60 unidades',
-    detalle: '30 empanaditas + 30 mini sánduches',
-    estado: 'Listo',
-    saldo: 'Pagado',
-    registro: 'Registró Enny · Teléfono',
-  },
-];
+const FILTROS = /** @type {Filtro[]} */ (['Activos', 'Hoy', 'Historial']);
+const VACIO = {
+  Activos: 'No hay pedidos por entregar. Registra uno nuevo con el botón de arriba.',
+  Hoy: 'No hay entregas programadas para hoy.',
+  Historial: 'Todavía no hay pedidos entregados ni cancelados.',
+};
+
+/** @param {Filtro} filtro @param {number} total */
+function textoConteo(filtro, total) {
+  if (filtro === 'Hoy') return `${contar(total, 'entrega', 'entregas')} para hoy · ordenadas por hora`;
+  if (filtro === 'Historial') return `${contar(total, 'pedido cerrado', 'pedidos cerrados')} · los más recientes primero`;
+  return `${contar(total, 'pedido activo', 'pedidos activos')} · ordenados por entrega`;
+}
 
 /** @param {{ alRegistrarPedido: () => void, alCerrarSesion: () => void }} props */
 export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
   const [busqueda, setBusqueda] = useState('');
-  const [filtro, setFiltro] = useState('Activos');
+  const [filtro, setFiltro] = useState(/** @type {Filtro} */ ('Activos'));
+  const busquedaDiferida = useValorDiferido(busqueda);
+  const dia = claveDelDia(new Date());
 
-  const texto = busqueda.trim().toLowerCase();
-  const visibles = PEDIDOS.filter(
-    (p) => p.cliente.toLowerCase().includes(texto) || p.id.toLowerCase().includes(texto)
-  );
+  const filtros = useMemo(() => filtrosDePestana(filtro, dia, busquedaDiferida), [filtro, dia, busquedaDiferida]);
+  const consulta = usePedidos(filtros);
+  const pedidos = consulta.datos?.datos ?? [];
+  const total = consulta.datos?.paginacion.total ?? 0;
+  const buscando = busquedaDiferida.trim() !== '';
 
-  return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado
-        titulo="Pedidos"
-        subtitulo="Una lista para toda la familia"
-        alCerrarSesion={alCerrarSesion}
-      />
+  const encabezado = (
+    <View>
+      <Encabezado titulo="Pedidos" subtitulo="Una lista para toda la familia" alCerrarSesion={alCerrarSesion} />
 
       <Text style={styles.etiqueta}>Buscar por cliente, teléfono o código</Text>
-      <InputTexto placeholder="Nombre, teléfono o DJ-..." valor={busqueda} alCambiar={setBusqueda} />
+      <InputTexto
+        placeholder="Nombre, teléfono o DJ-..."
+        valor={busqueda}
+        alCambiar={setBusqueda}
+        etiquetaAccesible="Buscar pedidos por cliente, teléfono o código"
+      />
 
-      <View style={styles.filtros}>
+      <View style={styles.filtros} accessibilityRole="tablist">
         {FILTROS.map((nombre) => (
           <Pressable
             key={nombre}
             style={[styles.filtro, filtro === nombre && styles.filtroActivo]}
             onPress={() => setFiltro(nombre)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: filtro === nombre }}
           >
-            <Text style={[styles.filtroTexto, filtro === nombre && styles.filtroTextoActivo]}>
-              {nombre}
-            </Text>
+            <Text style={[styles.filtroTexto, filtro === nombre && styles.filtroTextoActivo]}>{nombre}</Text>
           </Pressable>
         ))}
       </View>
 
-      <BotonPrincipal
-        texto="+ Registrar pedido"
-        estilo={styles.boton}
-        alPresionar={alRegistrarPedido}
+      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} alPresionar={alRegistrarPedido} />
+
+      {consulta.datos ? (
+        <Text style={styles.conteo}>
+          {textoConteo(filtro, total)}
+          {total > pedidos.length ? `. Se muestran ${pedidos.length}; usa el buscador para encontrar otros.` : ''}
+        </Text>
+      ) : null}
+
+      <EstadoLista
+        consulta={consulta}
+        textoCargando="Cargando pedidos…"
+        textoVacio={buscando ? 'Ningún pedido coincide con la búsqueda.' : VACIO[filtro]}
       />
+    </View>
+  );
 
-      <Text style={styles.conteo}>{visibles.length} pedidos activos · ordenados por entrega</Text>
-
-      {visibles.map((pedido) => (
-        <TarjetaPedido key={pedido.id} pedido={pedido} />
-      ))}
-    </ScrollView>
+  return (
+    <FlatList
+      style={styles.pantalla}
+      contentContainerStyle={styles.contenido}
+      data={pedidos}
+      keyExtractor={(pedido) => String(pedido.id)}
+      renderItem={({ item }) => <TarjetaPedido pedido={item} />}
+      ListHeaderComponent={encabezado}
+      keyboardShouldPersistTaps="handled"
+      refreshing={consulta.actualizando}
+      onRefresh={consulta.reintentar}
+    />
   );
 }
 

@@ -110,6 +110,21 @@ describe('consultas', () => {
     expect(result.current.consulta.datos.datos).toEqual([historial]);
   });
 
+  test('al cambiar de filtro no muestra los datos del filtro anterior mientras carga', async () => {
+    const lenta = diferida();
+    listarPedidos.mockResolvedValueOnce(lista([pedido])).mockReturnValueOnce(lenta.promesa);
+    const { result } = await renderHook(() => {
+      const [estado, setEstado] = useState('pendiente');
+      return { consulta: usePedidos({ estado }), setEstado };
+    }, { wrapper: envoltorio });
+    await waitFor(() => expect(result.current.consulta.estado).toBe('listo'));
+    await act(async () => result.current.setEstado('entregado'));
+    expect(result.current.consulta.estado).toBe('cargando');
+    expect(result.current.consulta.datos).toBeNull();
+    await act(async () => lenta.resolver(lista([])));
+    expect(result.current.consulta.estado).toBe('vacio');
+  });
+
   test('un 401 al consultar avisa que la sesión venció', async () => {
     listarPedidos.mockRejectedValueOnce(vencida());
     const { result } = await renderHook(() => usePedidos(), { wrapper: envoltorio });
