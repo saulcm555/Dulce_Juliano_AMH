@@ -1,16 +1,20 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatoFechaCorta, formatoHora } from '../utils/formato';
 
 /**
  * Lo que se muestra en lugar de una lista (o encima de ella) según el estado de su consulta:
  * cargando, error con Reintentar, lista vacía, o un aviso si falló la recarga de datos ya visibles.
  * @param {{
- *   consulta: Pick<import('../hooks/useConsulta').Consulta<unknown>, 'estado' | 'error' | 'reintentar'>,
+ *   consulta: Pick<import('../hooks/useConsulta').Consulta<unknown>, 'estado' | 'error' | 'reintentar'>
+ *     & { guardadoEn?: string | null },
  *   textoCargando?: string,
  *   textoVacio: string,
  * }} props
  */
 export default function EstadoLista({ consulta, textoCargando = 'Cargando…', textoVacio }) {
   const { estado, error, reintentar } = consulta;
+  // Sin conexión con datos guardados: se explica de cuándo son.
+  const aviso = error && consulta.guardadoEn ? `${error} ${textoGuardado(consulta.guardadoEn)}` : error;
 
   if (estado === 'cargando') {
     return (
@@ -34,7 +38,8 @@ export default function EstadoLista({ consulta, textoCargando = 'Cargando…', t
     return (
       <View style={styles.centro}>
         <Text style={styles.texto}>{textoVacio}</Text>
-        {error ? <Text style={styles.aviso}>{error}</Text> : null}
+        {aviso ? <Text style={styles.aviso}>{aviso}</Text> : null}
+        {error ? <BotonReintentar alPresionar={reintentar} compacto /> : null}
       </View>
     );
   }
@@ -43,13 +48,19 @@ export default function EstadoLista({ consulta, textoCargando = 'Cargando…', t
   if (error) {
     return (
       <View style={styles.banda} accessibilityLiveRegion="polite">
-        <Text style={styles.textoBanda}>{error}</Text>
+        <Text style={styles.textoBanda}>{aviso}</Text>
         <BotonReintentar alPresionar={reintentar} compacto />
       </View>
     );
   }
 
   return null;
+}
+
+/** "Se muestra lo guardado el 7 dic a las 14:05." @param {string} guardadoEn */
+export function textoGuardado(guardadoEn) {
+  const fecha = new Date(guardadoEn);
+  return `Se muestra lo guardado el ${formatoFechaCorta(fecha)} a las ${formatoHora(fecha)}.`;
 }
 
 /** @param {{ alPresionar: () => void, compacto?: boolean }} props */

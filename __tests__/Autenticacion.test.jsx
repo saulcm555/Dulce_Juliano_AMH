@@ -106,6 +106,36 @@ test('logout descarta una respuesta de perfil que llega tarde', async () => {
   expect(result.current.usuario).toBeNull();
 });
 
+test('cerrar sesión borra la información guardada para usar sin conexión', async () => {
+  token = 'token-prueba';
+  await AsyncStorage.setItem('@dulce_juliano/cache/clientes:{}', '{"datos":[],"guardadoEn":"2026-12-07T19:00:00.000Z"}');
+  await AsyncStorage.setItem('@dulce_juliano/solicitudes', '[{"id":"SOL-1"}]');
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(ok(perfil));
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('autenticado'));
+  await act(() => result.current.cerrarSesion());
+  expect(await AsyncStorage.getItem('@dulce_juliano/cache/clientes:{}')).toBeNull();
+  expect(await AsyncStorage.getItem('@dulce_juliano/solicitudes')).toBe('[{"id":"SOL-1"}]');
+});
+
+test('una sesión vencida (401) también borra la información guardada', async () => {
+  token = 'token-prueba';
+  await AsyncStorage.setItem('@dulce_juliano/cache/pedidos:{}', '{"datos":[],"guardadoEn":"2026-12-07T19:00:00.000Z"}');
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 });
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('sin-sesion'));
+  expect(await AsyncStorage.getItem('@dulce_juliano/cache/pedidos:{}')).toBeNull();
+});
+
+test('sin red conserva la información guardada', async () => {
+  token = 'token-prueba';
+  await AsyncStorage.setItem('@dulce_juliano/cache/pedidos:{}', '{"datos":[],"guardadoEn":"2026-12-07T19:00:00.000Z"}');
+  jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('offline'));
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('error'));
+  expect(await AsyncStorage.getItem('@dulce_juliano/cache/pedidos:{}')).not.toBeNull();
+});
+
 test('mantiene la contraseña enmascarada e impide envíos repetidos', async () => {
   let completar;
   const onLogin = jest.fn(() => new Promise((resolve) => { completar = resolve; }));

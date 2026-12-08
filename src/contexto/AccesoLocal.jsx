@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { retirarSesionAntigua } from '../servicios/almacenamientoLocal';
+import { limpiarCache, retirarSesionAntigua } from '../servicios/almacenamientoLocal';
 import { autenticar, consultarPerfil } from '../servicios/autenticacion';
 import { eliminarToken, guardarToken, obtenerToken } from '../servicios/tokenSesion';
 import { configurarPresentacionNotificaciones } from '../servicios/notificaciones';
@@ -30,6 +30,9 @@ export function AccesoLocal({ children }) {
       if (actual !== generacion.current) return;
       if (!silencioso) setEstado('cargando');
       if (!token) {
+        // Sin sesión no debe quedar información del negocio guardada en el teléfono.
+        await limpiarCache();
+        if (actual !== generacion.current) return;
         setUsuario(null);
         setMensaje(antigua ? 'Por seguridad, vuelve a ingresar. Tus solicitudes siguen guardadas.' : '');
         setEstado('sin-sesion');
@@ -46,6 +49,7 @@ export function AccesoLocal({ children }) {
       if (error.status === 401) {
         try {
           await eliminarToken();
+          await limpiarCache();
           if (actual !== generacion.current) return;
           setMensaje('Tu sesión terminó. Inicia sesión nuevamente.');
           setEstado('sin-sesion');
@@ -68,6 +72,7 @@ export function AccesoLocal({ children }) {
     setEstado('cargando');
     try {
       await eliminarToken();
+      await limpiarCache();
       setMensaje('Sesión cerrada.');
       setEstado('sin-sesion');
     } catch {
