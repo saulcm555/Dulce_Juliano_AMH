@@ -93,3 +93,48 @@ export function textoSaldo(pedido) {
 export function textoProducto({ especificaciones: e }) {
   return `${e.tipoProducto} · ${e.sabor} · ${e.porciones} ${e.porciones === 1 ? 'porción' : 'porciones'}`;
 }
+
+const MESES_LARGOS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+/** "10 oct", o "10 oct 2025" si no es del año actual. @param {Date} fecha @param {Date} [ahora] */
+export function formatoFechaCorta(fecha, ahora = new Date()) {
+  const anio = fecha.getFullYear() === ahora.getFullYear() ? '' : ` ${fecha.getFullYear()}`;
+  return `${fecha.getDate()} ${MESES[fecha.getMonth()]}${anio}`;
+}
+
+/** "2026-12" → "Diciembre 2026". @param {string} mes */
+export function nombreMes(mes) {
+  const [anio, numero] = mes.split('-').map(Number);
+  return `${MESES_LARGOS[numero - 1]} ${anio}`;
+}
+
+/** "2026-12" → "Dic". @param {string} mes */
+export function mesCorto(mes) {
+  const nombre = MESES[Number(mes.split('-')[1]) - 1];
+  return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+}
+
+/**
+ * Muestra solo el inicio y el final del teléfono en las listas: "09 · · · · 214".
+ * La búsqueda por teléfono sigue funcionando con el número completo.
+ * @param {string} telefono
+ */
+export function enmascararTelefono(telefono) {
+  const digitos = telefono.replace(/\D/g, '');
+  if (digitos.length < 7) return telefono;
+  return `${digitos.slice(0, 2)} · · · · ${digitos.slice(-3)}`;
+}
+
+/**
+ * "2 pedidos activos", "último pedido: 10 oct" o "Sin pedidos".
+ * @param {import('../entidades/cliente').Cliente} cliente
+ * @param {Date} [ahora]
+ */
+export function textoActividadCliente(cliente, ahora = new Date()) {
+  if (cliente.pedidosActivos > 0) return contar(cliente.pedidosActivos, 'pedido activo', 'pedidos activos');
+  if (cliente.ultimaEntrega) return `último pedido: ${formatoFechaCorta(new Date(cliente.ultimaEntrega), ahora)}`;
+  return 'Sin pedidos todavía';
+}

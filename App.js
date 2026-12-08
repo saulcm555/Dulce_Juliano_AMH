@@ -36,9 +36,11 @@ export default function App() {
   } else if (pantallaActual === 'Pedidos') {
     pantalla = <PedidosScreens alRegistrarPedido={abrirRegistro} alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Clientes') {
-    pantalla = <ClientesScreen alCerrarSesion={cerrarSesion} />;
+    pantalla = <ClientesScreen alCerrarSesion={cerrarSesion} alRegistrarPedido={abrirRegistro} />;
   } else if (pantallaActual === 'Finanzas') {
-    pantalla = <FinanzasScreen alCerrarSesion={cerrarSesion} />;
+    pantalla = (
+      <FinanzasScreen alCerrarSesion={cerrarSesion} irAPedidos={() => setPantallaActual('Pedidos')} />
+    );
   } else if (pantallaActual === 'Solicitudes') {
     pantalla = <SolicitudesScreen alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Notificaciones') {

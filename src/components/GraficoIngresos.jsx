@@ -19,12 +19,12 @@ export default function GraficoIngresos({
   const mayorIngreso = Math.max(1, ...datos.map((ingreso) => ingreso.monto));
   const anchoColumna = Math.max(
     30,
-    ...datos.map((ingreso) => Math.max(ingreso.mes.length, `$${ingreso.monto}`.length) * 7)
+    ...datos.map((ingreso) => Math.max(ingreso.mes.length, `$${Math.round(ingreso.monto)}`.length) * 7)
   ) * escala;
   const anchoMinimo = datos.length * anchoColumna + Math.max(0, datos.length - 1) * 12;
   const descripcion = datos.map((ingreso) => {
     const seleccionado = ingreso.mes === mesActivo ? ', mes seleccionado' : '';
-    return `${ingreso.mes}: ${ingreso.monto} dólares${seleccionado}`;
+    return `${ingreso.mes}: ${ingreso.monto.toFixed(2)} dólares${seleccionado}`;
   }).join('. ');
 
   return (
@@ -47,7 +47,7 @@ export default function GraficoIngresos({
             return (
               <View key={ingreso.mes} style={styles.columna}>
                 <Text style={[styles.valorBarra, activo && styles.textoActivo]}>
-                  ${ingreso.monto}
+                  ${Math.round(ingreso.monto)}
                 </Text>
                 <View
                   style={[

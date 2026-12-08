@@ -4,30 +4,20 @@ import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
 import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFonts } from 'expo-font';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Encabezado from '../../components/Encabezado';
+import EstadoLista from '../../components/EstadoLista';
 import GraficoIngresos from '../../components/GraficoIngresos';
 import Titulo from '../../components/Titulo';
+import { useResumenFinanzas } from '../../hooks/useDatosNegocio';
+import { contar, formatoDinero, formatoFechaCorta, mesCorto, nombreMes } from '../../utils/formato';
 
-const COBRADO_EN_OCTUBRE = 640;
-const SALDO_PENDIENTE = 185;
-const INGRESOS_DE_MUESTRA = [
-  { mes: 'May', monto: 480 },
-  { mes: 'Jun', monto: 620 },
-  { mes: 'Jul', monto: 540 },
-  { mes: 'Ago', monto: 710 },
-  { mes: 'Sep', monto: 860 },
-  { mes: 'Oct', monto: COBRADO_EN_OCTUBRE },
-];
+const OPCIONES = { meses: 6 };
 
-/** @param {number} monto */
-function formatearMonto(monto) {
-  return `$${monto.toFixed(2).replace('.', ',')}`;
-}
-
-/** @param {{ alCerrarSesion: () => void }} props */
-export default function FinanzasScreen({ alCerrarSesion }) {
+/** @param {{ alCerrarSesion: () => void, irAPedidos?: () => void }} props */
+export default function FinanzasScreen({ alCerrarSesion, irAPedidos }) {
+  const consulta = useResumenFinanzas(OPCIONES);
   const [fuentesCargadas, errorFuente] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -42,6 +32,9 @@ export default function FinanzasScreen({ alCerrarSesion }) {
       </View>
     );
   }
+
+  const resumen = consulta.datos;
+  const hoy = formatoFechaCorta(new Date());
 
   return (
     <SafeAreaView
@@ -59,36 +52,77 @@ export default function FinanzasScreen({ alCerrarSesion }) {
         style={styles.lista}
         contentContainerStyle={styles.contenido}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={consulta.actualizando} onRefresh={consulta.reintentar} tintColor="#933F57" />
+        }
       >
-        <Titulo texto="Octubre 2026" estilo={styles.contenedorMes} estiloTexto={styles.mes} />
+        <EstadoLista consulta={consulta} textoCargando="Calculando lo cobrado…" textoVacio="" />
 
-        <View style={styles.resumen} accessible accessibilityRole="text">
-          <Text style={styles.etiquetaResumen}>Cobrado en octubre</Text>
-          <Text style={styles.montoResumen}>{formatearMonto(COBRADO_EN_OCTUBRE)}</Text>
-          <Text style={styles.detalleResumen}>Hasta el 13 oct · 15 movimientos</Text>
-        </View>
-
-        <GraficoIngresos
-          datos={INGRESOS_DE_MUESTRA}
-          mesActivo="Oct"
-          nota="Octubre en curso · corte: 13 oct 2026"
-        />
-
-        <View style={styles.pendiente} accessible accessibilityRole="text">
-          <View style={styles.textosPendiente}>
-            <Text style={styles.tituloPendiente}>
-              Por cobrar · {formatearMonto(SALDO_PENDIENTE)}
-            </Text>
-            <Text style={styles.detallePendiente}>Saldo de 7 pedidos activos</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#38271F" accessible={false} aria-hidden />
-        </View>
+        {resumen ? <ContenidoResumen resumen={resumen} hoy={hoy} irAPedidos={irAPedidos} /> : null}
 
         <Text style={styles.aclaracion}>
           Ingresos = abonos cobrados por fecha. Los saldos pendientes aún no son ingresos.
         </Text>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * @param {{
+ *   resumen: import('../../entidades/pago').ResumenFinanzas,
+ *   hoy: string,
+ *   irAPedidos?: () => void,
+ * }} props
+ */
+function ContenidoResumen({ resumen, hoy, irAPedidos }) {
+  const mes = nombreMes(resumen.mesActual);
+  const mesSolo = mes.split(' ')[0];
+  const pagosDelMes = resumen.ingresosMensuales.find((ingreso) => ingreso.mes === resumen.mesActual)?.cantidadPagos ?? 0;
+  const datosGrafico = resumen.ingresosMensuales.map((ingreso) => ({ mes: mesCorto(ingreso.mes), monto: ingreso.ingresoTotal }));
+  const detallePendiente = resumen.pedidosConSaldo > 0
+    ? `Saldo de ${contar(resumen.pedidosConSaldo, 'pedido', 'pedidos')} · ${contar(resumen.pedidosActivos, 'activo', 'activos')} en total`
+    : `Sin saldos pendientes · ${contar(resumen.pedidosActivos, 'pedido activo', 'pedidos activos')}`;
+  const cobrado = formatoDinero(resumen.cobradoMesActual);
+  const pagos = contar(pagosDelMes, 'pago', 'pagos');
+
+  return (
+    <>
+      <Titulo texto={mes} estilo={styles.contenedorMes} estiloTexto={styles.mes} />
+
+      <View
+        style={styles.resumen}
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={`Cobrado en ${mesSolo}: ${cobrado}. Hasta el ${hoy}, ${pagos}.`}
+      >
+        <Text style={styles.etiquetaResumen}>Cobrado en {mesSolo.toLowerCase()}</Text>
+        <Text style={styles.montoResumen}>{cobrado}</Text>
+        <Text style={styles.detalleResumen}>Hasta el {hoy} · {pagos}</Text>
+      </View>
+
+      <GraficoIngresos
+        datos={datosGrafico}
+        mesActivo={mesCorto(resumen.mesActual)}
+        nota={`${mesSolo} en curso · corte: ${hoy}`}
+      />
+
+      <Pressable
+        style={styles.pendiente}
+        onPress={irAPedidos}
+        disabled={!irAPedidos}
+        accessibilityRole={irAPedidos ? 'button' : 'text'}
+        accessibilityLabel={`Por cobrar: ${formatoDinero(resumen.saldoPendiente)}. ${detallePendiente}.${irAPedidos ? ' Ver pedidos.' : ''}`}
+      >
+        <View style={styles.textosPendiente}>
+          <Text style={styles.tituloPendiente}>Por cobrar · {formatoDinero(resumen.saldoPendiente)}</Text>
+          <Text style={styles.detallePendiente}>{detallePendiente}</Text>
+        </View>
+        {irAPedidos ? (
+          <Ionicons name="chevron-forward" size={20} color="#38271F" accessible={false} aria-hidden />
+        ) : null}
+      </Pressable>
+    </>
   );
 }
 

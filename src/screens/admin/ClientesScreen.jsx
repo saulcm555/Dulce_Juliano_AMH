@@ -4,63 +4,35 @@ import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
 import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BotonPrincipal from '../../components/BotonPrincipal';
 import Encabezado from '../../components/Encabezado';
+import EstadoLista from '../../components/EstadoLista';
 import InputTexto from '../../components/InputTexto';
 import TarjetaCliente from '../../components/TarjetaCliente';
+import { useClientes } from '../../hooks/useDatosNegocio';
+import { useValorDiferido } from '../../hooks/useValorDiferido';
+import { contar, enmascararTelefono, textoActividadCliente } from '../../utils/formato';
 
-const CLIENTES_DE_MUESTRA = [
-  {
-    id: 'cliente-1',
-    nombreCompleto: 'María Zambrano',
-    telefono: '0990000214',
-    telefonoVisible: '09 · · · · 214',
-    detalle: '1 pedido activo',
-    mostrarFlecha: true,
-  },
-  {
-    id: 'cliente-2',
-    nombreCompleto: 'Diana Vera',
-    telefono: '0990000632',
-    telefonoVisible: '09 · · · · 632',
-    detalle: '1 pedido activo',
-    mostrarFlecha: false,
-  },
-  {
-    id: 'cliente-3',
-    nombreCompleto: 'José Cedeño',
-    telefono: '0990000845',
-    telefonoVisible: '09 · · · · 845',
-    detalle: 'último pedido: 10 oct',
-    mostrarFlecha: false,
-  },
-];
+/** Máximo que acepta la API por página. */
+const LIMITE = 100;
 
-/** @param {string} texto */
-function normalizar(texto) {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-}
-
-/** @param {{ alCerrarSesion: () => void }} props */
-export default function ClientesScreen({ alCerrarSesion }) {
+/** @param {{ alCerrarSesion: () => void, alRegistrarPedido?: () => void }} props */
+export default function ClientesScreen({ alCerrarSesion, alRegistrarPedido }) {
   const [busqueda, setBusqueda] = useState('');
+  const busquedaDiferida = useValorDiferido(busqueda.trim());
+  const filtros = useMemo(() => ({ busqueda: busquedaDiferida || undefined, limite: LIMITE }), [busquedaDiferida]);
+  const consulta = useClientes(filtros);
+  const clientes = consulta.datos?.datos ?? [];
+  const total = consulta.datos?.paginacion.total ?? 0;
   const [fuentesCargadas, errorFuente] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
     Manrope_600SemiBold,
     Manrope_700Bold,
   });
-
-  const texto = normalizar(busqueda);
-  const digitos = busqueda.replace(/\D/g, '');
-  const clientesVisibles = CLIENTES_DE_MUESTRA.filter(
-    (cliente) =>
-      normalizar(cliente.nombreCompleto).includes(texto) ||
-      (digitos.length > 0 && cliente.telefono.includes(digitos))
-  );
 
   if (!fuentesCargadas && !errorFuente) {
     return (
@@ -69,6 +41,58 @@ export default function ClientesScreen({ alCerrarSesion }) {
       </View>
     );
   }
+
+  const encabezadoLista = (
+    <View style={styles.bloque}>
+      <View>
+        <Text style={styles.etiqueta}>Buscar por nombre o teléfono</Text>
+        <InputTexto
+          placeholder="María, 09..."
+          valor={busqueda}
+          alCambiar={setBusqueda}
+          estilo={styles.buscador}
+          etiquetaAccesible="Buscar clientes por nombre o teléfono"
+        />
+      </View>
+
+      <Text accessibilityRole="header" style={styles.tituloSeccion}>
+        {busquedaDiferida ? 'Resultados' : 'Clientes'}
+        {consulta.datos ? ` · ${contar(total, 'cliente', 'clientes')}` : ''}
+      </Text>
+      {total > clientes.length ? (
+        <Text style={styles.nota}>Se muestran {clientes.length} en orden alfabético; usa el buscador para encontrar otros.</Text>
+      ) : null}
+
+      <EstadoLista
+        consulta={consulta}
+        textoCargando="Cargando clientes…"
+        textoVacio={busquedaDiferida
+          ? 'No se encontraron clientes. Prueba con otro nombre o número de teléfono.'
+          : 'Todavía no hay clientes. Se agregan al registrar su primer pedido.'}
+      />
+    </View>
+  );
+
+  const pieLista = (
+    <View style={styles.bloque}>
+      <View style={styles.aviso}>
+        <Ionicons name="sync-outline" size={24} color="#38271F" accessible={false} aria-hidden />
+        <View style={styles.textosAviso}>
+          <Text style={styles.tituloAviso}>Un cliente, todos sus pedidos</Text>
+          <Text style={styles.descripcionAviso}>
+            Recupera su ficha antes de volver a escribir sus datos.
+          </Text>
+        </View>
+      </View>
+
+      <BotonPrincipal
+        texto="Registrar un encargo"
+        estilo={styles.boton}
+        estiloTexto={styles.textoBoton}
+        alPresionar={alRegistrarPedido}
+      />
+    </View>
+  );
 
   return (
     <SafeAreaView
@@ -82,60 +106,25 @@ export default function ClientesScreen({ alCerrarSesion }) {
         alCerrarSesion={alCerrarSesion}
       />
 
-      <ScrollView
+      <FlatList
         style={styles.lista}
         contentContainerStyle={styles.contenido}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-      >
-        <View>
-          <Text style={styles.etiqueta}>Buscar por nombre o teléfono</Text>
-          <InputTexto
-            placeholder="María, 09..."
-            valor={busqueda}
-            alCambiar={setBusqueda}
-            estilo={styles.buscador}
-            etiquetaAccesible="Buscar clientes por nombre o teléfono"
+        data={clientes}
+        keyExtractor={(cliente) => String(cliente.id)}
+        renderItem={({ item }) => (
+          <TarjetaCliente
+            nombre={item.nombreCompleto}
+            telefono={enmascararTelefono(item.telefono)}
+            detalle={textoActividadCliente(item)}
           />
-        </View>
-
-        <Text accessibilityRole="header" style={styles.tituloSeccion}>Clientes recientes</Text>
-
-        <View style={styles.clientes} accessibilityLiveRegion="polite">
-          {clientesVisibles.map((cliente) => (
-            <TarjetaCliente
-              key={cliente.id}
-              nombre={cliente.nombreCompleto}
-              telefono={cliente.telefonoVisible}
-              detalle={cliente.detalle}
-              mostrarFlecha={cliente.mostrarFlecha}
-            />
-          ))}
-
-          {clientesVisibles.length === 0 ? (
-            <TarjetaCliente
-              nombre="No se encontraron clientes"
-              detalle="Prueba con otro nombre o número de teléfono."
-            />
-          ) : null}
-        </View>
-
-        <View style={styles.aviso}>
-          <Ionicons name="sync-outline" size={24} color="#38271F" accessible={false} aria-hidden />
-          <View style={styles.textosAviso}>
-            <Text style={styles.tituloAviso}>Un cliente, todos sus pedidos</Text>
-            <Text style={styles.descripcionAviso}>
-              Recupera su ficha antes de volver a escribir sus datos.
-            </Text>
-          </View>
-        </View>
-
-        <BotonPrincipal
-          texto="Registrar un encargo"
-          estilo={styles.boton}
-          estiloTexto={styles.textoBoton}
-        />
-      </ScrollView>
+        )}
+        ListHeaderComponent={encabezadoLista}
+        ListFooterComponent={pieLista}
+        refreshing={consulta.actualizando}
+        onRefresh={consulta.reintentar}
+      />
     </SafeAreaView>
   );
 }
@@ -186,7 +175,11 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     color: '#38271F',
   },
-  clientes: {
+  nota: {
+    fontSize: 13,
+    color: '#6F625A',
+  },
+  bloque: {
     gap: 16,
   },
   aviso: {
