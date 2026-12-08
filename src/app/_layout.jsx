@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { AccesoLocal, useSesion } from '../contexto/AccesoLocal';
+import { NegocioProvider } from '../contexto/NegocioContext';
 import EstadoSesion from '../components/EstadoSesion';
 
 export const unstable_settings = { initialRouteName: 'index' };
@@ -7,7 +8,10 @@ export const unstable_settings = { initialRouteName: 'index' };
 export default function Layout() {
   return (
     <AccesoLocal>
-      <Navegacion />
+      {/* Aquí y no en App.js: las rutas privadas (Hoy y el detalle de un pedido) comparten las consultas. */}
+      <NegocioProvider>
+        <Navegacion />
+      </NegocioProvider>
     </AccesoLocal>
   );
 }
@@ -23,6 +27,7 @@ export function Navegacion() {
       <Stack.Protected guard={estado === 'autenticado'}>
         <Stack.Screen name="index" options={{ title: 'Hoy', headerShown: false }} />
         <Stack.Screen name="publicaciones" options={{ title: 'Guía de pedidos' }} />
+        <Stack.Screen name="pedido/[id]" options={{ title: 'Pedido' }} />
       </Stack.Protected>
       <Stack.Protected guard={estado === 'sin-sesion'}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

@@ -62,7 +62,19 @@ describe('Pedidos', () => {
     expect(screen.getByText(/DJ-1001/)).toBeTruthy();
     expect(screen.getAllByText('Registró Enny')).toHaveLength(2);
     expect(screen.getByText(/2 pedidos activos/)).toBeTruthy();
+    // La API de pedidos no busca por teléfono; el buscador no debe prometerlo.
+    expect(screen.getByText('Buscar por cliente, producto, sabor o código')).toBeTruthy();
+    expect(screen.queryByText(/teléfono/)).toBeNull();
     expect(listarPedidos).toHaveBeenCalledWith(expect.objectContaining({ estado: ['pendiente', 'en_proceso', 'listo'] }));
+  });
+
+  test('tocar un pedido abre su detalle', async () => {
+    const elegido = pedido();
+    listarPedidos.mockResolvedValue(lista([elegido]));
+    const alAbrirPedido = jest.fn();
+    await conProveedor(<PedidosScreens alRegistrarPedido={jest.fn()} alCerrarSesion={jest.fn()} alAbrirPedido={alAbrirPedido} />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Pedido DJ-1001 de María Zambrano/ }));
+    expect(alAbrirPedido).toHaveBeenCalledWith(elegido);
   });
 
   test('ya no muestra los datos de muestra', async () => {

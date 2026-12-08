@@ -26,8 +26,14 @@ function textoConteo(filtro, total) {
   return `${contar(total, 'pedido activo', 'pedidos activos')} · ordenados por entrega`;
 }
 
-/** @param {{ alRegistrarPedido: () => void, alCerrarSesion: () => void }} props */
-export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
+/**
+ * @param {{
+ *   alRegistrarPedido: () => void,
+ *   alCerrarSesion: () => void,
+ *   alAbrirPedido?: (pedido: import('../../entidades/pedido').Pedido) => void,
+ * }} props
+ */
+export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAbrirPedido }) {
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState(/** @type {Filtro} */ ('Activos'));
   const busquedaDiferida = useValorDiferido(busqueda);
@@ -43,12 +49,12 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
     <View>
       <Encabezado titulo="Pedidos" subtitulo="Una lista para toda la familia" alCerrarSesion={alCerrarSesion} />
 
-      <Text style={styles.etiqueta}>Buscar por cliente, teléfono o código</Text>
+      <Text style={styles.etiqueta}>Buscar por cliente, producto, sabor o código</Text>
       <InputTexto
-        placeholder="Nombre, teléfono o DJ-..."
+        placeholder="María, chocolate o DJ-1001"
         valor={busqueda}
         alCambiar={setBusqueda}
-        etiquetaAccesible="Buscar pedidos por cliente, teléfono o código"
+        etiquetaAccesible="Buscar pedidos por cliente, producto, sabor o código"
       />
 
       <View style={styles.filtros} accessibilityRole="tablist">
@@ -88,7 +94,7 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
       contentContainerStyle={styles.contenido}
       data={pedidos}
       keyExtractor={(pedido) => String(pedido.id)}
-      renderItem={({ item }) => <TarjetaPedido pedido={item} />}
+      renderItem={({ item }) => <TarjetaPedido pedido={item} alPresionar={alAbrirPedido} />}
       ListHeaderComponent={encabezado}
       keyboardShouldPersistTaps="handled"
       refreshing={consulta.actualizando}

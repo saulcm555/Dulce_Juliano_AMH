@@ -3,6 +3,7 @@ import { API_URL } from '../config/api';
 const TIEMPO_LIMITE_MS = 15000;
 
 export const MENSAJE_SIN_CONEXION = 'No pudimos conectar con el servidor. Revisa tu conexión y reintenta.';
+export const MENSAJE_TIEMPO_AGOTADO = 'El servidor tardó demasiado en responder. Revisa la conexión y reintenta.';
 export const MENSAJE_SESION_TERMINADA = 'Tu sesión terminó. Inicia sesión nuevamente.';
 
 /** Mensajes para cuando la API no envía `message` o no debe mostrarse (5xx). */
@@ -91,7 +92,11 @@ export async function solicitar(ruta, opciones = {}) {
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
 
   const controller = new AbortController();
-  const temporizador = setTimeout(() => controller.abort(), tiempoLimiteMs);
+  let agotado = false;
+  const temporizador = setTimeout(() => {
+    agotado = true;
+    controller.abort();
+  }, tiempoLimiteMs);
   let respuesta;
   try {
     respuesta = await fetch(`${API_URL}${construirRuta(ruta, consulta)}`, {
@@ -100,8 +105,11 @@ export async function solicitar(ruta, opciones = {}) {
       body: formulario ?? (cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined),
       signal: controller.signal,
     });
-  } catch {
-    throw new ErrorApi(MENSAJE_SIN_CONEXION);
+  } catch (error) {
+    // Ayuda a distinguir una red caída de un error al armar la petición (por ejemplo, un FormData
+    // que fetch no acepta). Solo en desarrollo y sin consulta, cuerpo ni token.
+    if (__DEV__ && !agotado) console.warn(`[api] ${metodo} ${ruta} falló antes de recibir respuesta:`, error?.message ?? error);
+    throw new ErrorApi(agotado ? MENSAJE_TIEMPO_AGOTADO : MENSAJE_SIN_CONEXION);
   } finally {
     clearTimeout(temporizador);
   }

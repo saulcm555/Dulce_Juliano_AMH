@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { Platform } from 'react-native';
 import { API_URL } from '../src/config/api';
 import { ErrorApi } from '../src/servicios/api';
 import {
@@ -9,9 +10,16 @@ import {
   actualizarPedido, anularPago, cambiarEstadoPedido, crearPedido, ESTADOS_ACTIVOS, fuenteImagen, listarPagos,
   listarPedidos, obtenerPedido, quitarImagen, registrarPago, subirImagen,
 } from '../src/servicios/pedidos';
+import { File } from 'expo-file-system';
+import { convertFormDataAsync } from 'expo/src/winter/fetch/convertFormData';
+import { prepararImagen } from '../src/servicios/imagenes';
 import { obtenerToken } from '../src/servicios/tokenSesion';
 
 jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn() }));
+// La reducción real se prueba en Imagenes.test.js; aquí devuelve la misma imagen.
+jest.mock('../src/servicios/imagenes', () => ({ prepararImagen: jest.fn(async (imagen) => imagen) }));
+// File de expo-file-system es nativo; en la prueba solo recuerda su uri.
+jest.mock('expo-file-system', () => ({ File: class { constructor(uri) { this.uri = uri; } } }));
 
 const respuesta = (status, cuerpo) => ({ ok: status < 300, status, json: async () => cuerpo });
 const lista = (datos = []) => ({ datos, paginacion: { pagina: 1, limite: 20, total: datos.length } });
@@ -134,32 +142,47 @@ describe('pedidos', () => {
 });
 
 describe('imágenes', () => {
-  // En React Native, FormData acepta { uri, name, type }; el de Node (Jest) lo convertiría en texto.
+  // El FormData de Node (Jest) convertiría los objetos en texto; este guarda lo que recibe.
   class FormDataNativo {
     partes = new Map();
-    append(clave, valor) { this.partes.set(clave, valor); }
+    nombres = new Map();
+    append(clave, valor, nombre) { this.partes.set(clave, valor); this.nombres.set(clave, nombre); }
     get(clave) { return this.partes.get(clave); }
   }
   const FormDataOriginal = globalThis.FormData;
   beforeEach(() => { globalThis.FormData = /** @type {any} */ (FormDataNativo); });
   afterEach(() => { globalThis.FormData = FormDataOriginal; });
 
-  test('sube la foto como multipart en el campo imagen', async () => {
+  test('en Android e iOS adjunta un File de expo-file-system en el campo imagen', async () => {
     fetchMock.mockResolvedValueOnce(respuesta(204));
-    await subirImagen(9, 'referencia', { uri: 'file:///foto.png', mimeType: 'image/png' });
+    await subirImagen(9, 'referencia', { uri: 'file:///foto.jpg', mimeType: 'image/jpeg' });
     const { metodo, ruta, cuerpo, headers } = llamada();
     expect([metodo, ruta]).toEqual(['PUT', '/pedidos/9/imagenes/referencia']);
     expect(cuerpo).toBeInstanceOf(FormData);
-    expect(cuerpo.get('imagen')).toEqual({ uri: 'file:///foto.png', name: 'referencia.png', type: 'image/png' });
+    expect(cuerpo.get('imagen')).toBeInstanceOf(File);
+    expect(cuerpo.get('imagen').uri).toBe('file:///foto.jpg');
     expect(headers).toEqual({ Authorization: 'Bearer token-prueba' });
   });
 
-  test('sin tipo MIME usa JPG y conserva el nombre original si existe', async () => {
-    fetchMock.mockResolvedValue(respuesta(204));
-    await subirImagen(9, 'comprobante', { uri: 'file:///a' });
-    await subirImagen(9, 'comprobante', { uri: 'file:///b', fileName: 'recibo.webp', mimeType: 'image/webp' });
-    expect(llamada(0).cuerpo.get('imagen')).toEqual(expect.objectContaining({ name: 'comprobante.jpg', type: 'image/jpeg' }));
-    expect(llamada(1).cuerpo.get('imagen')).toEqual(expect.objectContaining({ name: 'recibo.webp' }));
+  test('sube la versión reducida que devuelve prepararImagen', async () => {
+    prepararImagen.mockResolvedValueOnce({ uri: 'file:///reducida.jpg', mimeType: 'image/jpeg', fileName: null });
+    fetchMock.mockResolvedValueOnce(respuesta(204));
+    const original = { uri: 'file:///original.heic', width: 4032, height: 3024, mimeType: 'image/heic', fileName: 'IMG_1.heic' };
+    await subirImagen(9, 'referencia', original);
+    expect(prepararImagen).toHaveBeenCalledWith(original);
+    expect(llamada().cuerpo.get('imagen').uri).toBe('file:///reducida.jpg');
+  });
+
+  test('en web envía el archivo como Blob', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const archivo = { tipo: 'blob simulado' };
+    fetchMock.mockResolvedValueOnce({ blob: async () => archivo }).mockResolvedValueOnce(respuesta(204));
+    await subirImagen(9, 'comprobante', { uri: 'blob:http://localhost/123', mimeType: 'image/png' });
+    expect(fetchMock.mock.calls[0][0]).toBe('blob:http://localhost/123');
+    const { ruta, cuerpo } = llamada(1);
+    expect(ruta).toBe('/pedidos/9/imagenes/comprobante');
+    expect(cuerpo.get('imagen')).toBe(archivo);
+    expect(cuerpo.nombres.get('imagen')).toBe('comprobante.png');
   });
 
   test('rechaza un tipo de imagen desconocido sin llamar a la API', async () => {
@@ -180,6 +203,34 @@ describe('imágenes', () => {
       uri: `${API_URL}/pedidos/9/imagenes/referencia`, headers: { Authorization: 'Bearer t' },
     });
     expect(fuenteImagen(pedido, 'comprobante', 't')).toBeNull();
+  });
+
+  test('fuenteImagen cambia de dirección cuando el pedido se actualiza, para no ver una foto vieja', () => {
+    const pedido = /** @type {any} */ ({
+      imagenes: { referencia: '/pedidos/9/imagenes/referencia' }, actualizadoEn: '2026-12-08T03:39:11.992Z',
+    });
+    expect(fuenteImagen(pedido, 'referencia', 't').uri)
+      .toBe(`${API_URL}/pedidos/9/imagenes/referencia?v=2026-12-08T03%3A39%3A11.992Z`);
+  });
+});
+
+describe('expo/fetch y FormData (causa de "no se pudo subir la referencia")', () => {
+  /** Lo mínimo que convertFormDataAsync necesita de un FormData. */
+  const formulario = (valor) => ({ entries: () => [['imagen', valor]] });
+
+  test('rechaza el objeto { uri, name, type } de React Native', async () => {
+    await expect(convertFormDataAsync(/** @type {any} */ (formulario({
+      uri: 'file:///foto.jpg', name: 'referencia.jpg', type: 'image/jpeg',
+    })), 'limite')).rejects.toThrow('Unsupported FormDataPart implementation');
+  });
+
+  test('acepta un archivo con bytes(), nombre y tipo, como File de expo-file-system', async () => {
+    const archivo = { name: 'reducida.jpg', type: 'image/jpeg', bytes: async () => new Uint8Array([0xff, 0xd8, 0xff]) };
+    const { body } = await convertFormDataAsync(/** @type {any} */ (formulario(archivo)), 'limite');
+    const texto = Buffer.from(body).toString('latin1');
+    expect(texto).toContain('content-disposition: form-data; name="imagen"; filename="reducida.jpg"');
+    expect(texto).toContain('content-type: image/jpeg');
+    expect(texto).toContain('\xff\xd8\xff');
   });
 });
 

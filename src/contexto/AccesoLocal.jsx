@@ -1,9 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { limpiarCache, retirarSesionAntigua } from '../servicios/almacenamientoLocal';
+import { limpiarCache as limpiarConsultas, retirarSesionAntigua } from '../servicios/almacenamientoLocal';
+import { limpiarFotosDescargadas } from '../servicios/fotosPedido';
 import { autenticar, consultarPerfil } from '../servicios/autenticacion';
 import { eliminarToken, guardarToken, obtenerToken } from '../servicios/tokenSesion';
 import { configurarPresentacionNotificaciones } from '../servicios/notificaciones';
+
+/** Borra lo que el teléfono guardó del negocio: consultas sin conexión y fotos descargadas. */
+async function limpiarCache() {
+  await limpiarConsultas();
+  limpiarFotosDescargadas();
+}
 
 export const CierreSesionContext = createContext(/** @type {(() => Promise<void>) | undefined} */ (undefined));
 const SesionContext = createContext(null);
@@ -45,6 +52,11 @@ export function AccesoLocal({ children }) {
       setEstado('autenticado');
     } catch (error) {
       if (actual !== generacion.current) return;
+      // Una revalidación en segundo plano (cada 60 s, al volver al primer plano o tras un 401 de la
+      // API de negocio) que falla por red o por un 5xx no prueba que el token sea inválido: se
+      // conserva la sesión para que las pantallas sigan mostrando lo guardado sin conexión. Solo un
+      // 401 de /auth/me la termina. Al abrir la app o al iniciar sesión sí se exige la validación.
+      if (silencioso && error.status !== 401) return;
       setUsuario(null);
       if (error.status === 401) {
         try {

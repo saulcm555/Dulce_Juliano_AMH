@@ -116,6 +116,7 @@ describe('solicitar', () => {
     jest.advanceTimersByTime(1000);
     const error = await llamada;
     expect(error.sinConexion).toBe(true);
+    expect(error.message).toMatch(/tardó demasiado/);
   });
 
   test('una respuesta correcta que no es JSON se reporta como error legible', async () => {

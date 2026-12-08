@@ -21,9 +21,10 @@ const FILTRO_PROXIMOS = { estado: ESTADOS_ACTIVOS, limite: 2 };
  *   irAPedidos: () => void,
  *   alRegistrarPedido: () => void,
  *   alCerrarSesion: () => void,
+ *   alAbrirPedido?: (pedido: import('../../entidades/pedido').Pedido) => void,
  * }} props
  */
-export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, alCerrarSesion }) {
+export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, alCerrarSesion, alAbrirPedido }) {
   const dia = claveDelDia(new Date());
   const filtroHoy = useMemo(() => filtrosDePestana('Hoy', dia, ''), [dia]);
   const hoy = usePedidos(filtroHoy);
@@ -71,12 +72,12 @@ export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, a
         textoCargando="Buscando la próxima entrega…"
         textoVacio="No hay pedidos por entregar."
       />
-      {proximo ? <TarjetaPedido pedido={proximo} /> : null}
+      {proximo ? <TarjetaPedido pedido={proximo} alPresionar={alAbrirPedido} /> : null}
 
       {despues ? (
         <Pressable
           style={styles.siguiente}
-          onPress={irAPedidos}
+          onPress={alAbrirPedido ? () => alAbrirPedido(despues) : irAPedidos}
           accessibilityRole="link"
           accessibilityLabel={`Después: ${despues.cliente.nombreCompleto}, ${formatoEntrega(despues.fechaEntrega)}`}
         >

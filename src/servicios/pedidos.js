@@ -1,4 +1,7 @@
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { API_URL } from '../config/api';
+import { prepararImagen } from './imagenes';
 import { segmento, solicitarConSesion } from './sesionApi';
 
 /** @typedef {import('../entidades/pedido').Pedido} Pedido */
@@ -16,6 +19,8 @@ export const ESTADOS_FINALES = /** @type {EstadoPedido[]} */ (['entregado', 'can
 export const TIPOS_IMAGEN = /** @type {TipoImagen[]} */ (['referencia', 'comprobante']);
 
 const EXTENSIONES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+/** Una foto por Wi-Fi puede tardar más que una consulta; 15 s cortaba subidas que iban bien. */
+export const TIEMPO_LIMITE_SUBIDA_MS = 60000;
 
 const comoFecha = (/** @type {Date | string | undefined} */ valor) => (valor instanceof Date ? valor.toISOString() : valor);
 
@@ -26,7 +31,8 @@ const comoFecha = (/** @type {Date | string | undefined} */ valor) => (valor ins
  * @property {number} [clienteId]
  * @property {Date | string} [desde] - Entrega desde (incluida).
  * @property {Date | string} [hasta] - Entrega hasta; debe ser posterior a `desde`.
- * @property {string} [busqueda] - Cliente, teléfono o código (`DJ-1001`).
+ * @property {string} [busqueda] - Nombre del cliente (sin importar tildes), tipo de producto, sabor o código
+ *   (`DJ-1001`). La API no busca pedidos por teléfono; para eso se busca el cliente en Clientes.
  * @property {'asc' | 'desc'} [orden] - Por fecha de entrega; por defecto `asc`.
  * @property {number} [pagina]
  * @property {number} [limite] - Máximo 100.
@@ -114,22 +120,33 @@ function exigirTipoImagen(tipo) {
 
 /**
  * Sube o reemplaza la imagen de referencia o el comprobante (multipart, campo `imagen`).
- * La API acepta JPG, PNG o WEBP de hasta 5 MB y comprueba el formato por el contenido.
+ * La API acepta JPG, PNG o WEBP de hasta 5 MB y comprueba el formato por el contenido; antes de
+ * enviarla se reduce y comprime (`prepararImagen`) para no superar ese límite ni el tiempo de espera.
  * @param {number} pedidoId
  * @param {TipoImagen} tipo
- * @param {{ uri: string, mimeType?: string | null, fileName?: string | null }} imagen - Un asset de expo-image-picker.
+ * @param {{ uri: string, width?: number, height?: number, mimeType?: string | null, fileName?: string | null }} original
+ *   Un asset de expo-image-picker.
  * @returns {Promise<void>}
  */
-export async function subirImagen(pedidoId, tipo, imagen) {
+export async function subirImagen(pedidoId, tipo, original) {
   exigirTipoImagen(tipo);
+  const imagen = await prepararImagen(original);
   const mimeType = imagen.mimeType ?? 'image/jpeg';
+  const nombre = imagen.fileName ?? `${tipo}.${EXTENSIONES[mimeType] ?? 'jpg'}`;
   const formulario = new FormData();
-  formulario.append('imagen', /** @type {any} */ ({
-    uri: imagen.uri,
-    name: imagen.fileName ?? `${tipo}.${EXTENSIONES[mimeType] ?? 'jpg'}`,
-    type: mimeType,
-  }));
-  await solicitarConSesion(`/pedidos/${segmento(pedidoId)}/imagenes/${tipo}`, { metodo: 'PUT', formulario });
+  if (Platform.OS === 'web') {
+    // En el navegador FormData necesita el archivo como Blob.
+    const archivo = await (await fetch(imagen.uri)).blob();
+    formulario.append('imagen', archivo, nombre);
+  } else {
+    // Desde SDK 58 el fetch global es expo/fetch, que no acepta el objeto { uri, name, type } de
+    // React Native ("Unsupported FormDataPart implementation"). Un File de expo-file-system sí:
+    // expo/fetch lee sus bytes y usa su nombre y su tipo MIME en la parte del formulario.
+    formulario.append('imagen', /** @type {any} */ (new File(imagen.uri)));
+  }
+  await solicitarConSesion(`/pedidos/${segmento(pedidoId)}/imagenes/${tipo}`, {
+    metodo: 'PUT', formulario, tiempoLimiteMs: TIEMPO_LIMITE_SUBIDA_MS,
+  });
 }
 
 /** @param {number} pedidoId @param {TipoImagen} tipo @returns {Promise<void>} */
@@ -140,12 +157,16 @@ export async function quitarImagen(pedidoId, tipo) {
 
 /**
  * Fuente para `<Image>`: la imagen exige el token, así que va en los encabezados.
- * Devuelve null si el pedido no tiene esa imagen.
+ * Devuelve null si el pedido no tiene esa imagen. La ruta lleva `?v=actualizadoEn` (la API cambia
+ * esa fecha al subir una foto y no usa el parámetro): así el teléfono no muestra una foto anterior
+ * guardada en caché con la misma dirección.
  * @param {Pedido} pedido
  * @param {TipoImagen} tipo
  * @param {string} token
  */
 export function fuenteImagen(pedido, tipo, token) {
   const ruta = pedido.imagenes?.[tipo];
-  return ruta ? { uri: `${API_URL}${ruta}`, headers: { Authorization: `Bearer ${token}` } } : null;
+  if (!ruta) return null;
+  const version = pedido.actualizadoEn ? `?v=${encodeURIComponent(pedido.actualizadoEn)}` : '';
+  return { uri: `${API_URL}${ruta}${version}`, headers: { Authorization: `Bearer ${token}` } };
 }

@@ -190,6 +190,31 @@ test('al volver al primer plano un 401 del servidor termina una sesión ya abier
   expect(token).toBeNull();
 });
 
+test.each(['red', 'servidor'])('una revalidación en segundo plano con falla de %s conserva la sesión abierta', async (tipo) => {
+  token = 'token-prueba';
+  const consulta = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(ok(perfil));
+  if (tipo === 'red') consulta.mockRejectedValueOnce(new TypeError('offline'));
+  else consulta.mockResolvedValueOnce({ ok: false, status: 503 });
+  const evento = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('autenticado'));
+  await act(async () => { evento.mock.calls[0][1]('active'); });
+  await waitFor(() => expect(consulta).toHaveBeenCalledTimes(2));
+  expect(result.current.estado).toBe('autenticado');
+  expect(result.current.usuario).toEqual(perfil);
+  expect(token).toBe('token-prueba');
+});
+
+test('la revalidación silenciosa que pide la API de negocio también conserva la sesión sin red', async () => {
+  token = 'token-prueba';
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(ok(perfil)).mockRejectedValueOnce(new TypeError('offline'));
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('autenticado'));
+  await act(() => result.current.validarSesion(true));
+  expect(result.current.estado).toBe('autenticado');
+  expect(result.current.usuario).toEqual(perfil);
+});
+
 test('si SecureStore no puede borrar el token bloquea el acceso hasta completar el cierre', async () => {
   token = 'token-prueba';
   jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(ok(perfil));

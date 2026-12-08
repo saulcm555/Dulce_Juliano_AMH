@@ -121,6 +121,26 @@ describe('permisos y plataformas', () => {
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 
+  test('si Android no puede crear el canal (Expo Go) notifica por el canal predeterminado', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Notifications.setNotificationChannelAsync.mockRejectedValueOnce(new Error(
+      "Call to function 'ExpoNotificationChannelManager.setNotificationChannelAsync' has been rejected."
+    ));
+
+    await expect(guardarPedidoConNotificacion(async () => ({ status: 201 })))
+      .resolves.toEqual({ respuesta: { status: 201 }, notificacion: 'enviada' });
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({ trigger: null }));
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('No se pudo crear el canal'), expect.anything());
+  });
+
+  test('el aviso nombra el código del pedido guardado', async () => {
+    await guardarPedidoConNotificacion(async () => ({ status: 201, pedido: { codigo: 'DJ-1018' } }));
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ body: 'El pedido DJ-1018 se guardó correctamente.' }),
+      trigger: { channelId: 'pedidos' },
+    }));
+  });
+
   test('conserva el guardado cuando se deniegan los permisos', async () => {
     Notifications.getPermissionsAsync.mockResolvedValue({ status: 'denied' });
     Notifications.requestPermissionsAsync.mockResolvedValue({ status: 'denied' });
@@ -169,8 +189,8 @@ describe('permisos y plataformas', () => {
 });
 
 describe('fallos posteriores al guardado', () => {
+  // Un fallo de setNotificationChannelAsync ya no es un error: se usa el canal predeterminado.
   test.each([
-    'setNotificationChannelAsync',
     'getPermissionsAsync',
     'scheduleNotificationAsync',
   ])('un fallo de %s no vuelve a guardar ni rechaza el registro', async (metodo) => {

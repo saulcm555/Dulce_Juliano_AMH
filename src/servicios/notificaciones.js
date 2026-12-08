@@ -38,7 +38,28 @@ export async function solicitarPermisos() {
   return status === 'granted';
 }
 
-/** @param {() => Promise<{ status: number }>} guardarEnServidor */
+/**
+ * Crea el canal "pedidos" en Android y devuelve su id, o null para usar el canal predeterminado.
+ * En Expo Go (SDK 58, Android) crear el canal falla dentro de Expo Go con un NullPointerException
+ * en `ExpoNotificationChannelManager.setNotificationChannelAsync`; no depende de las opciones que
+ * enviamos. Para no perder el aviso, si falla se notifica por el canal predeterminado. En un build
+ * propio (APK) el canal se crea normalmente.
+ */
+async function prepararCanalPedidos() {
+  if (Platform.OS !== 'android') return null;
+  try {
+    await configurarCanalAndroid();
+    return CANAL_PEDIDOS;
+  } catch (error) {
+    console.warn('No se pudo crear el canal de notificaciones "pedidos"; se usará el predeterminado:', error?.message ?? error);
+    return null;
+  }
+}
+
+/**
+ * @template {{ status: number, pedido?: { codigo: string } }} R
+ * @param {() => Promise<R>} guardarEnServidor
+ */
 export async function guardarPedidoConNotificacion(guardarEnServidor) {
   const respuesta = await guardarEnServidor();
   const estado = respuesta?.status;
@@ -52,19 +73,20 @@ export async function guardarPedidoConNotificacion(guardarEnServidor) {
   }
 
   try {
-    await configurarCanalAndroid();
+    const canal = await prepararCanalPedidos();
 
     if (!await solicitarPermisos()) {
       return { respuesta, notificacion: 'sin-permiso' };
     }
 
+    const codigo = respuesta?.pedido?.codigo;
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Encargo guardado',
-        body: 'El nuevo encargo se guardó correctamente.',
+        body: codigo ? `El pedido ${codigo} se guardó correctamente.` : 'El nuevo encargo se guardó correctamente.',
         sound: 'default',
       },
-      trigger: Platform.OS === 'android' ? { channelId: CANAL_PEDIDOS } : null,
+      trigger: canal ? { channelId: canal } : null,
     });
 
     return { respuesta, notificacion: 'enviada' };

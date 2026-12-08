@@ -46,7 +46,7 @@ En otra terminal inicia Expo:
 npm start -- --clear
 ```
 
-Entra usando la cuenta de `backend/.env`. Hoy mostrará el nombre recibido de `/auth/me`. Swagger: **http://localhost:3000/docs**. Contrato: **http://localhost:3000/openapi.json**.
+Entra usando la cuenta de `backend/.env`. Hoy mostrará el nombre recibido de `/auth/me` y, si ejecutaste `backend:demo`, los pedidos, clientes y finanzas de ejemplo. Swagger: **http://localhost:3000/docs**. Contrato: **http://localhost:3000/openapi.json**.
 
 Con la API iniciada, `npm run backend:check` comprueba la cuenta y los endpoints reales sin imprimir claves ni tokens.
 
@@ -79,11 +79,26 @@ Las contraseñas se almacenan como hashes scrypt con sal. Los JWT usan HS256 y v
 - Android/iOS: token en SecureStore. Web: solo memoria; recargar la página requiere volver a ingresar.
 - Login: `POST /auth/login` y después `GET /auth/me`. No se habilita el área privada hasta recibir un perfil válido.
 - Al abrir la app móvil se valida el token guardado. Se vuelve a validar al regresar al primer plano y cada 60 segundos mientras está activa.
-- Un `401` de `/auth/me` elimina el token y explica que terminó la sesión. Errores de conexión, timeout o `5xx` conservan el token y muestran **Reintentar** sin habilitar pantallas privadas.
+- Un `401` de `/auth/me` elimina el token y explica que terminó la sesión. Al abrir la app o al iniciar sesión, errores de conexión, timeout o `5xx` conservan el token y muestran **Reintentar** sin habilitar pantallas privadas. Con la sesión ya abierta, si la revalidación (primer plano o cada 60 s) falla por red o `5xx`, la sesión sigue abierta y cada pantalla avisa la falta de conexión.
 - Una sesión antigua que solo contenía correo se retira; las solicitudes de AsyncStorage se conservan.
 - Expo Router protege Hoy y `/publicaciones`. Cerrar sesión retira las rutas privadas del historial; Atrás no permite volver a ellas. Las pestañas existentes continúan dentro de Hoy.
 - No existe renovación automática ni lista de revocación: cerrar sesión elimina el token del dispositivo; una copia externa seguiría siendo válida hasta vencer. Cambiar la contraseña de laboratorio tampoco revoca JWT existentes.
 - Los registros de autenticación no incluyen contraseñas, cuerpos, tokens ni encabezados de autorización. Swagger muestra la respuesta del login para probarla manualmente; no la compartas en capturas.
+
+## Pedidos, clientes y finanzas
+
+Inicio, Pedidos, Clientes y Finanzas muestran datos reales de la API; ya no hay datos de muestra en el código.
+
+- **Inicio:** entregas del día, lo que falta elaborar y las dos próximas entregas (incluidas las atrasadas).
+- **Pedidos:** pestañas *Activos*, *Hoy* e *Historial*; búsqueda por cliente, producto, sabor o código `DJ-` (no por teléfono: eso se busca en Clientes); deslizar hacia abajo recarga.
+- **Detalle del pedido** (tocar un pedido en Inicio o Pedidos): datos, saldo y fotos; registrar abonos, anular un pago con su motivo y cambiar el estado (pendiente → en proceso → listo → entregado, o cancelar). No deja entregar mientras quede saldo.
+- **Clientes:** lista alfabética con búsqueda; el teléfono se muestra enmascarado.
+- **Finanzas:** cobrado en el mes, ingresos de los últimos seis meses y saldo por cobrar.
+- **Registrar pedido** (botón en Inicio, Pedidos y Clientes): cliente existente o nuevo, producto, fecha y hora de entrega, costo, abono con forma de pago, notas e imágenes. Valida con las mismas reglas que la API, muestra cada error en su campo y, al guardar, sube las imágenes, envía la notificación local y recarga las listas.
+- **Sin conexión:** si la API no responde, las listas y Finanzas muestran lo último guardado en el teléfono con la fecha y hora. Esa información se borra al cerrar sesión o si la sesión vence. Si la red se pierde con la app abierta, la sesión se mantiene y se puede seguir consultando lo guardado; al abrir la app sin red no se entra, porque primero hay que validar la sesión.
+- **Fecha y hora:** en Android e iOS se usa el selector nativo de `@expo/ui` (incluido en Expo Go); en web se escriben (AAAA-MM-DD y HH:MM).
+
+Arquitectura, flujo de datos y estado: [manual del programador](docs/manual-programador.md).
 
 ## Pruebas
 
@@ -94,7 +109,7 @@ npm run lint
 npm run typecheck
 ```
 
-El backend se prueba por HTTP real con SQLite en memoria, sin modificar la cuenta local: login correcto/incorrecto, perfil 200 con token y 401 sin él, firmas inválidas, expiración, cuerpos inválidos, límite de intentos, seed repetible y Swagger. La app comprueba perfil antes de entrar, restauración, 401, red/5xx con reintento, migración sin borrar solicitudes, logout y respuestas tardías, máscara de contraseña, envíos repetidos, SecureStore y rutas privadas.
+El backend se prueba por HTTP real con SQLite en memoria, sin modificar la cuenta local: login correcto/incorrecto, perfil 200 con token y 401 sin él, firmas inválidas, expiración, cuerpos inválidos, límite de intentos, seed repetible y Swagger. La app comprueba perfil antes de entrar, restauración, 401, red/5xx con reintento, migración sin borrar solicitudes, logout y respuestas tardías, máscara de contraseña, envíos repetidos, SecureStore y rutas privadas. Para pedidos, clientes y finanzas comprueba el cliente HTTP y sus errores, los servicios, los estados de carga, error, vacío y reintento, las pantallas con datos de la API, la validación y el registro completo del pedido, y la caché sin conexión. El detalle por archivo está en el [manual del programador](docs/manual-programador.md#7-pruebas-de-la-app).
 
 Para la revisión en un dispositivo real, completa esta lista (las pruebas automatizadas no sustituyen la red y el almacenamiento del teléfono):
 
@@ -108,5 +123,26 @@ Para la revisión en un dispositivo real, completa esta lista (las pruebas autom
 - [ ] Las solicitudes anteriores siguen guardadas.
 
 SecureStore está incluido en Expo Go para esta prueba; builds propios deben recompilarse para incorporar el plugin. No se publican builds, actualizaciones ni ramas desde estos comandos.
+
+## Prueba manual de pedidos, clientes y finanzas
+
+Con la API iniciada y `backend:demo` ejecutado, en un teléfono o emulador:
+
+- [ ] Inicio muestra las entregas de hoy, lo que falta elaborar y la próxima entrega según los datos de la API.
+- [ ] Pedidos: *Activos*, *Hoy* e *Historial* muestran listas distintas; buscar `DJ-1001` encuentra ese pedido.
+- [ ] Clientes: la búsqueda por nombre sin tildes y por parte del teléfono funciona.
+- [ ] Finanzas coincide con `GET /finanzas/resumen` en Swagger.
+- [ ] Registrar pedido con cliente existente, abono en efectivo y foto de referencia: aparece en Pedidos e Inicio sin recargar a mano, con el saldo correcto, y llega la notificación.
+- [ ] Registrar pedido con cliente nuevo: aparece en Clientes.
+- [ ] Abrir un pedido con saldo: registrar un abono por el resto; el saldo queda en $0,00 y Finanzas suma el cobro.
+- [ ] Intentar marcar como entregado con saldo: el botón está deshabilitado y explica por qué.
+- [ ] Avanzar un pedido hasta *Entregado*: pasa a *Historial* y ya no admite pagos.
+- [ ] Anular un pago con motivo: queda tachado en el historial y el saldo vuelve a subir.
+- [ ] Las fotos de referencia y comprobante se ven en el detalle.
+- [ ] Repetir el teléfono de un cliente existente: el error aparece en el campo teléfono.
+- [ ] Abono mayor que el costo, porciones vacías o fecha pasada: el formulario lo marca y no envía nada.
+- [ ] El selector de fecha y hora abre el diálogo nativo (Android) o el calendario (iOS).
+- [ ] Detener la API con la app abierta y cambiar de pestaña: se ve lo guardado con la fecha y **Reintentar**, también después de 60 s o al volver a la app desde segundo plano. Al iniciar la API, Reintentar carga datos nuevos.
+- [ ] Cerrar sesión, detener la API y volver a entrar: no queda información guardada del negocio.
 
 Consulta el [contrato del backend](backend/README.md): endpoints de clientes, pedidos, pagos, imágenes y finanzas, reglas de negocio y ejemplos para consumirlos desde la app.

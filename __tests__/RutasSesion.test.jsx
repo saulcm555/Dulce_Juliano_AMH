@@ -26,7 +26,10 @@ function Publicaciones() {
   const { cerrarSesion } = useSesion();
   return <Pressable onPress={cerrarSesion} accessibilityRole="button"><Text>Cerrar desde guía</Text></Pressable>;
 }
-const routes = { _layout: Layout, index: Hoy, login: Login, publicaciones: Publicaciones };
+function DetallePedido() {
+  return <Text>Detalle del pedido</Text>;
+}
+const routes = { _layout: Layout, index: Hoy, login: Login, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -49,6 +52,23 @@ test('un enlace directo privado pide login y entra a Hoy después de validar el 
   await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
   await screen.findByText('Buen día, Integrante de prueba');
   expect(screen).toHavePathname('/');
+});
+
+test('el detalle de un pedido también exige sesión', async () => {
+  await renderRouter(routes, { initialUrl: '/pedido/1' });
+  await screen.findByLabelText('Correo del integrante');
+  expect(screen).toHavePathname('/login');
+  expect(screen.queryByText('Detalle del pedido')).toBeNull();
+});
+
+test('con sesión se abre el detalle de un pedido', async () => {
+  token = 'token-prueba';
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => perfil });
+  await renderRouter(routes, { initialUrl: '/' });
+  await screen.findByText('Buen día, Integrante de prueba');
+  await testRouter.push('/pedido/1');
+  expect(screen).toHavePathname('/pedido/1');
+  expect(await screen.findByText('Detalle del pedido')).toBeTruthy();
 });
 
 test('logout desde una ruta privada elimina el historial privado y Atrás no lo recupera', async () => {
