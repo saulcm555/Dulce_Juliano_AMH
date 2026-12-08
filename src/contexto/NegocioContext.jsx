@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import * as servicioClientes from '../servicios/clientes';
 import * as servicioPedidos from '../servicios/pedidos';
+import { registrarPedido as registrarPedidoCompleto } from '../servicios/registroPedido';
 import { useSesion } from './AccesoLocal';
 
 /** @typedef {import('../entidades/cliente').DatosCliente} DatosCliente */
@@ -18,6 +19,11 @@ import { useSesion } from './AccesoLocal';
  * @property {(id: number, estado: EstadoPedido) => Promise<import('../entidades/pedido').PedidoDetalle>} cambiarEstadoPedido
  * @property {(pedidoId: number, datos: DatosPago) => Promise<import('../entidades/pago').Pago>} registrarPago
  * @property {(pedidoId: number, pagoId: number, motivo: string) => Promise<import('../entidades/pago').Pago>} anularPago
+ * @property {(
+ *   registro: import('../components/NuevoPedidoModal').RegistroPedido,
+ *   opciones?: { alCrearCliente?: (cliente: import('../entidades/cliente').Cliente) => void },
+ * ) => Promise<import('../servicios/registroPedido').ResultadoRegistro>} registrarPedido
+ *   Crea el cliente nuevo (si hay), el pedido y sus imágenes, y recarga las listas.
  */
 
 const NegocioContext = createContext(/** @type {ValorNegocio | null} */ (null));
@@ -51,6 +57,20 @@ export function NegocioProvider({ children, alSesionVencida }) {
     }
   }, [revisarErrorSesion]);
 
+  const registrarPedido = useCallback(async (registro, opciones = {}) => {
+    const resultado = await ejecutar(() => registrarPedidoCompleto(registro, {
+      alCrearCliente: (cliente) => {
+        opciones.alCrearCliente?.(cliente);
+        // El cliente ya existe aunque el pedido falle después: las listas deben mostrarlo.
+        setVersion((actual) => actual + 1);
+      },
+    }));
+    // Una imagen rechazada con 401: el pedido se guardó, pero la sesión venció.
+    const sesionVencida = resultado.imagenesFallidas.find((fallida) => fallida.status === 401);
+    if (sesionVencida) revisarErrorSesion(sesionVencida);
+    return resultado;
+  }, [ejecutar, revisarErrorSesion]);
+
   const valor = useMemo(() => /** @type {ValorNegocio} */ ({
     version,
     revisarErrorSesion,
@@ -60,7 +80,8 @@ export function NegocioProvider({ children, alSesionVencida }) {
     cambiarEstadoPedido: (id, estado) => ejecutar(() => servicioPedidos.cambiarEstadoPedido(id, estado)),
     registrarPago: (pedidoId, datos) => ejecutar(() => servicioPedidos.registrarPago(pedidoId, datos)),
     anularPago: (pedidoId, pagoId, motivo) => ejecutar(() => servicioPedidos.anularPago(pedidoId, pagoId, motivo)),
-  }), [version, revisarErrorSesion, ejecutar]);
+    registrarPedido,
+  }), [version, revisarErrorSesion, ejecutar, registrarPedido]);
 
   return <NegocioContext.Provider value={valor}>{children}</NegocioContext.Provider>;
 }

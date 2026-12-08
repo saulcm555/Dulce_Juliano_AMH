@@ -3,11 +3,13 @@ import { act, fireEvent, render, screen, userEvent } from '@testing-library/reac
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import { Alert, Platform } from 'react-native';
-import NuevoPedidoModal from '../src/components/NuevoPedidoModal';
+import NuevoPedidoModal, { mensajeGuardado } from '../src/components/NuevoPedidoModal';
+import RegistroPedido from '../src/components/RegistroPedido';
 import { NegocioProvider } from '../src/contexto/NegocioContext';
 import NotificacionesPush from '../src/screens/NotificacionesPush';
 import { ErrorApi } from '../src/servicios/api';
-import { listarClientes } from '../src/servicios/clientes';
+import { crearCliente, listarClientes } from '../src/servicios/clientes';
+import { crearPedido, subirImagen } from '../src/servicios/pedidos';
 
 /** Día (10 de mayo de 2099) y hora (15:30) que "elige" el selector nativo simulado. */
 const ENTREGA = new Date(2099, 4, 10, 15, 30);
@@ -32,7 +34,12 @@ jest.mock('@expo/ui/community/datetime-picker', () => {
   };
 });
 jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
-jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn() }));
+jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn(), crearCliente: jest.fn() }));
+jest.mock('../src/servicios/pedidos', () => ({
+  ...jest.requireActual('../src/servicios/pedidos'),
+  crearPedido: jest.fn(),
+  subirImagen: jest.fn(),
+}));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -140,23 +147,6 @@ describe('formulario', () => {
     expect(screen.getByText('El abono no puede superar el costo total.')).toBeTruthy();
     expect(guardar).not.toHaveBeenCalled();
   });
-
-  test('sin alGuardar simula el registro y no programa notificaciones', async () => {
-    await abrir();
-    await llenarFormulario();
-    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
-    expect(screen.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Simular registro' }));
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Registro simulado',
-      expect.stringContaining('no se ha guardado un pedido'),
-      expect.any(Array),
-      { cancelable: false }
-    );
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
 });
 
 describe('guardado', () => {
@@ -173,7 +163,7 @@ describe('guardado', () => {
       clienteNuevo: null,
       pedido: { ...pedidoEsperado, anticipo: { monto: 15, metodo: 'transferencia' } },
       imagenes: { referencia: { uri: 'file:///pastel.jpg', width: 100, height: 100 }, comprobante: null },
-    });
+    }, { alCrearCliente: expect.any(Function) });
     expect(Alert.alert).toHaveBeenLastCalledWith('Pedido guardado', expect.any(String), expect.any(Array), { cancelable: false });
   });
 
@@ -197,7 +187,7 @@ describe('guardado', () => {
     expect(guardar).toHaveBeenCalledWith(expect.objectContaining({
       clienteNuevo: { nombreCompleto: 'Ana Ruiz', telefono: '0991234567' },
       pedido: { ...pedidoEsperado, clienteId: null },
-    }));
+    }), expect.anything());
   });
 
   test('muestra en cada campo los errores que devuelve la API', async () => {
@@ -283,6 +273,93 @@ describe('guardado', () => {
   });
 });
 
+describe('guardado real', () => {
+  /** Igual que llenarFormulario, pero con un cliente nuevo. */
+  async function llenarConClienteNuevo() {
+    await fireEvent.press(await screen.findByLabelText('Registrar cliente nuevo'));
+    await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'Ana Ruiz');
+    await fireEvent.changeText(screen.getByLabelText('Teléfono del cliente nuevo'), '0991234567');
+    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
+    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
+    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
+    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
+    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+  }
+
+  test('RegistroPedido crea el pedido en la API, sube la imagen y muestra el código', async () => {
+    crearPedido.mockResolvedValueOnce({ id: 9, codigo: 'DJ-1009', pagos: [] });
+    subirImagen.mockResolvedValueOnce(undefined);
+    await render(
+      <NegocioProvider alSesionVencida={jest.fn()}>
+        <RegistroPedido alCerrar={jest.fn()} />
+      </NegocioProvider>
+    );
+    await llenarFormulario({ abono: '15' });
+    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(crearPedido).toHaveBeenCalledWith({ ...pedidoEsperado, anticipo: { monto: 15, metodo: 'efectivo' } });
+    expect(subirImagen).toHaveBeenCalledWith(9, 'referencia', { uri: 'file:///pastel.jpg', width: 100, height: 100 });
+    expect(Alert.alert).toHaveBeenLastCalledWith(
+      'Pedido guardado', expect.stringContaining('El pedido DJ-1009 se guardó correctamente.'), expect.any(Array), { cancelable: false }
+    );
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('un teléfono repetido se marca en el campo y no crea el pedido', async () => {
+    crearCliente.mockRejectedValueOnce(new ErrorApi('Ya existe un cliente con ese teléfono.', 409));
+    await render(
+      <NegocioProvider alSesionVencida={jest.fn()}>
+        <RegistroPedido alCerrar={jest.fn()} />
+      </NegocioProvider>
+    );
+    await llenarConClienteNuevo();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(screen.getByText('Ya existe un cliente con ese teléfono.')).toBeTruthy();
+    expect(crearPedido).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenLastCalledWith('No se pudo guardar el pedido', expect.stringContaining('Ya existe un cliente'));
+  });
+
+  test('si el pedido falla después de crear el cliente, el reintento usa ese cliente', async () => {
+    crearCliente.mockResolvedValueOnce({ id: 12, nombreCompleto: 'Ana Ruiz', telefono: '0991234567', pedidosActivos: 0 });
+    crearPedido
+      .mockRejectedValueOnce(new ErrorApi('No pudimos conectar con el servidor. Revisa tu conexión y reintenta.'))
+      .mockResolvedValueOnce({ id: 10, codigo: 'DJ-1010', pagos: [] });
+    await render(
+      <NegocioProvider alSesionVencida={jest.fn()}>
+        <RegistroPedido alCerrar={jest.fn()} />
+      </NegocioProvider>
+    );
+    await llenarConClienteNuevo();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+    expect(Alert.alert).toHaveBeenLastCalledWith('No se pudo guardar el pedido', expect.stringContaining('No pudimos conectar'));
+    expect(screen.getByLabelText('Cambiar cliente')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+    expect(crearCliente).toHaveBeenCalledTimes(1);
+    expect(crearPedido).toHaveBeenLastCalledWith({ ...pedidoEsperado, clienteId: 12 });
+    expect(Alert.alert).toHaveBeenLastCalledWith(
+      'Pedido guardado', expect.stringContaining('DJ-1010'), expect.any(Array), { cancelable: false }
+    );
+  });
+
+  test('el mensaje final avisa qué imagen no se pudo subir', () => {
+    expect(mensajeGuardado({
+      status: 201,
+      pedido: { codigo: 'DJ-1009' },
+      imagenesFallidas: [{ tipo: 'comprobante', mensaje: 'Formato de imagen no admitido. Usa JPG, PNG o WEBP.' }],
+    }, 'enviada')).toBe('El pedido DJ-1009 se guardó correctamente.\n\n'
+      + 'No se pudo subir el comprobante de pago: Formato de imagen no admitido. Usa JPG, PNG o WEBP.');
+  });
+});
+
 describe('selector de fecha en web', () => {
   test('acepta la fecha y la hora escritas', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
@@ -298,7 +375,7 @@ describe('selector de fecha en web', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
-    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ pedido: pedidoEsperado }));
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ pedido: pedidoEsperado }), expect.anything());
   });
 });
 

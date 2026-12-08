@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MenuInferior from './src/components/MenuInferior';
-import NuevoPedidoModal from './src/components/NuevoPedidoModal';
+import RegistroPedido from './src/components/RegistroPedido';
 import Titulo from './src/components/Titulo';
 import { SolicitudesProvider } from './src/contexto/SolicitudesContext';
 import { CierreSesionContext, useSesion } from './src/contexto/AccesoLocal';
@@ -64,7 +64,7 @@ export default function App() {
               setPantallaActual={setPantallaActual}
               compacto={pantallaNueva}
             />
-            {registroAbierto && <NuevoPedidoModal alCerrar={() => setRegistroAbierto(false)} />}
+            {registroAbierto && <RegistroPedido alCerrar={() => setRegistroAbierto(false)} />}
           </View>
         </SolicitudesProvider>
       </NegocioProvider>

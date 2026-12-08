@@ -15,6 +15,10 @@ import SelectorCliente, { MensajeError } from './SelectorCliente';
 import SelectorFechaHora from './SelectorFechaHora';
 
 /** @typedef {import('../utils/formularioPedido').ValoresPedido} ValoresPedido */
+/**
+ * Lo que devuelve `alGuardar`. `status` debe ser 2xx para confirmar el guardado.
+ * @typedef {{ status: number, pedido?: { codigo: string }, imagenesFallidas?: { tipo: string, mensaje: string }[] }} RespuestaGuardado
+ */
 /** @typedef {Record<string, ImagePicker.ImagePickerAsset | null>} Adjuntos */
 /**
  * Lo que recibe `alGuardar`: el cliente nuevo (si hay que crearlo), el pedido para la API y las imágenes.
@@ -46,7 +50,10 @@ const ERRORES_DE_CAMPO = /** @type {Record<string, string[]>} */ ({
 /**
  * @param {{
  *   alCerrar: () => void,
- *   alGuardar?: (registro: RegistroPedido) => Promise<{ status: number }>,
+ *   alGuardar: (
+ *     registro: RegistroPedido,
+ *     opciones: { alCrearCliente: (cliente: import('../entidades/cliente').Cliente) => void },
+ *   ) => Promise<RespuestaGuardado>,
  * }} props
  */
 export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
@@ -122,18 +129,13 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
     }
   };
 
-  /** @param {ReturnType<typeof armarDatosPedido>} datos */
-  const simularRegistro = (datos) => {
-    const cliente = datos.clienteNuevo?.nombreCompleto ?? valores.cliente?.nombreCompleto;
-    const adjuntos = ADJUNTOS.filter(({ clave }) => imagenes[clave]).map(({ titulo }) => titulo);
-    Alert.alert(
-      'Registro simulado',
-      `${datos.pedido.tipoProducto} de ${datos.pedido.sabor} para ${cliente}, ${formatoDinero(datos.pedido.costoTotal)}.`
-        + `${adjuntos.length ? `\nAdjuntos: ${adjuntos.join(' y ')}.` : ''}`
-        + '\n\nLa prueba finalizó; no se ha guardado un pedido.',
-      [{ text: 'Aceptar', onPress: cerrar }],
-      { cancelable: false }
-    );
+  /** Si el cliente nuevo ya se creó, un reintento debe usarlo en lugar de crearlo otra vez. */
+  const usarClienteCreado = (/** @type {import('../entidades/cliente').Cliente} */ creado) => {
+    setValores((actuales) => ({
+      ...actuales,
+      cliente: { id: creado.id, nombreCompleto: creado.nombreCompleto, telefono: creado.telefono },
+      clienteEsNuevo: false,
+    }));
   };
 
   const registrar = async () => {
@@ -147,27 +149,16 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
     }
     const datos = armarDatosPedido(valores);
 
-    if (!alGuardar) {
-      simularRegistro(datos);
-      return;
-    }
-
     registro.current = 'guardando';
     setEstadoRegistro('guardando');
 
     try {
-      const { notificacion } = await guardarPedidoConNotificacion(() => alGuardar({ ...datos, imagenes }));
+      const { respuesta, notificacion } = await guardarPedidoConNotificacion(
+        () => alGuardar({ ...datos, imagenes }, { alCrearCliente: usarClienteCreado })
+      );
       registro.current = 'guardado';
       setEstadoRegistro('guardado');
-
-      let mensaje = 'El nuevo encargo se guardó correctamente.';
-      if (notificacion === 'sin-permiso') {
-        mensaje += ' Las notificaciones están desactivadas en este dispositivo.';
-      } else if (notificacion === 'error') {
-        mensaje += ' No se pudo mostrar la notificación local.';
-      }
-
-      Alert.alert('Pedido guardado', mensaje, [{ text: 'Aceptar', onPress: cerrar }], {
+      Alert.alert('Pedido guardado', mensajeGuardado(respuesta, notificacion), [{ text: 'Aceptar', onPress: cerrar }], {
         cancelable: false,
       });
     } catch (error) {
@@ -177,7 +168,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
       const delServidor = error?.errores && typeof error.errores === 'object' ? error.errores : {};
       if (Object.keys(delServidor).length) setErrores(delServidor);
       const mensaje = Object.keys(delServidor).length
-        ? 'Corrige los campos marcados en rojo y vuelve a intentarlo.'
+        ? `${error.message} Corrige los campos marcados en rojo y vuelve a intentarlo.`
         : error instanceof Error ? error.message : 'Inténtalo de nuevo.';
       Alert.alert('No se pudo guardar el pedido', mensaje);
     }
@@ -200,18 +191,12 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   onPress={cerrar}
                   disabled={ocupado || guardando}
                   accessibilityRole="button"
-                  accessibilityLabel={alGuardar ? 'Cerrar registro de pedido' : 'Cerrar registro simulado'}
+                  accessibilityLabel="Cerrar registro de pedido"
                   style={[styles.cerrar, (ocupado || guardando) && styles.deshabilitado]}
                 >
                   <Ionicons name="close" size={26} color="#8E3B4D" />
                 </Pressable>
               </View>
-
-              {alGuardar ? null : (
-                <Text style={styles.descripcion}>
-                  Modo de prueba: el formulario se valida, pero el pedido no se envía al servidor.
-                </Text>
-              )}
 
               <Seccion titulo="Cliente">
                 <SelectorCliente
@@ -402,7 +387,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                 style={[styles.boton, bloqueado && styles.deshabilitado]}
               >
                 <Text style={styles.textoBoton}>
-                  {estadoRegistro === 'guardado' ? 'Pedido guardado' : alGuardar ? 'Guardar pedido' : 'Simular registro'}
+                  {estadoRegistro === 'guardado' ? 'Pedido guardado' : 'Guardar pedido'}
                 </Text>
               </Pressable>
             </ScrollView>
@@ -411,6 +396,27 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
       </SafeAreaProvider>
     </Modal>
   );
+}
+
+const NOMBRES_ADJUNTO = { referencia: 'la referencia del pastel', comprobante: 'el comprobante de pago' };
+
+/**
+ * "El pedido DJ-1005 se guardó…", con avisos si faltó una imagen o la notificación.
+ * @param {RespuestaGuardado} respuesta
+ * @param {string} notificacion
+ */
+export function mensajeGuardado(respuesta, notificacion) {
+  const codigo = respuesta?.pedido?.codigo;
+  let mensaje = codigo ? `El pedido ${codigo} se guardó correctamente.` : 'El nuevo encargo se guardó correctamente.';
+  for (const { tipo, mensaje: motivo } of respuesta?.imagenesFallidas ?? []) {
+    mensaje += `\n\nNo se pudo subir ${NOMBRES_ADJUNTO[tipo] ?? 'una imagen'}: ${motivo}`;
+  }
+  if (notificacion === 'sin-permiso') {
+    mensaje += '\n\nLas notificaciones están desactivadas en este dispositivo.';
+  } else if (notificacion === 'error') {
+    mensaje += '\n\nNo se pudo mostrar la notificación local.';
+  }
+  return mensaje;
 }
 
 /** @param {{ titulo: string, children: import('react').ReactNode }} props */

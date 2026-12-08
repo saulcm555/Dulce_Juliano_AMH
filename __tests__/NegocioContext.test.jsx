@@ -8,8 +8,10 @@ import { ErrorApi } from '../src/servicios/api';
 import { listarClientes } from '../src/servicios/clientes';
 import { obtenerResumenFinanzas } from '../src/servicios/finanzas';
 import { crearPedido, listarPedidos, obtenerPedido, registrarPago } from '../src/servicios/pedidos';
+import { registrarPedido } from '../src/servicios/registroPedido';
 
 jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: jest.fn() }));
+jest.mock('../src/servicios/registroPedido', () => ({ registrarPedido: jest.fn() }));
 jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn(), crearCliente: jest.fn() }));
 jest.mock('../src/servicios/finanzas', () => ({ obtenerResumenFinanzas: jest.fn() }));
 jest.mock('../src/servicios/pedidos', () => ({
@@ -198,6 +200,37 @@ describe('cambios', () => {
     await act(async () => {
       await expect(result.current.negocio.crearPedido(/** @type {any} */ ({}))).rejects.toBeInstanceOf(ErrorApi);
     });
+    expect(alSesionVencida).toHaveBeenCalledTimes(1);
+  });
+
+  test('registrarPedido recarga las listas y avisa al formulario el cliente creado', async () => {
+    listarPedidos.mockResolvedValue(lista([]));
+    const clienteCreado = { id: 12, nombreCompleto: 'Ana Ruiz', telefono: '0991234567' };
+    registrarPedido.mockImplementationOnce(async (_registro, { alCrearCliente }) => {
+      alCrearCliente(clienteCreado);
+      return { status: 201, pedido, imagenesFallidas: [] };
+    });
+    const { result } = await montar();
+    await waitFor(() => expect(result.current.pedidos.estado).toBe('vacio'));
+    const alCrearCliente = jest.fn();
+    let resultado;
+    await act(async () => {
+      resultado = await result.current.negocio.registrarPedido(/** @type {any} */ ({ pedido: {} }), { alCrearCliente });
+    });
+    expect(resultado.pedido).toEqual(pedido);
+    expect(alCrearCliente).toHaveBeenCalledWith(clienteCreado);
+    await waitFor(() => expect(listarPedidos.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(alSesionVencida).not.toHaveBeenCalled();
+  });
+
+  test('registrarPedido revisa la sesión si una imagen se rechazó con 401', async () => {
+    listarPedidos.mockResolvedValue(lista([]));
+    registrarPedido.mockResolvedValueOnce({
+      status: 201, pedido, imagenesFallidas: [{ tipo: 'referencia', mensaje: 'Tu sesión terminó.', status: 401 }],
+    });
+    const { result } = await montar();
+    await waitFor(() => expect(result.current.pedidos.estado).toBe('vacio'));
+    await act(async () => { await result.current.negocio.registrarPedido(/** @type {any} */ ({ pedido: {} })); });
     expect(alSesionVencida).toHaveBeenCalledTimes(1);
   });
 
