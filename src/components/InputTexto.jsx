@@ -11,6 +11,9 @@ import { StyleSheet, TextInput } from 'react-native';
  *   tipoTeclado?: import('react-native').KeyboardTypeOptions,
  *   autocompletar?: import('react-native').TextInputProps['autoComplete'],
  *   editable?: boolean,
+ *   mayusculas?: import('react-native').TextInputProps['autoCapitalize'],
+ *   multilinea?: boolean,
+ *   maxCaracteres?: number,
  * }} props
  */
 export default function InputTexto({
@@ -23,10 +26,13 @@ export default function InputTexto({
   tipoTeclado,
   autocompletar,
   editable = true,
+  mayusculas = 'none',
+  multilinea = false,
+  maxCaracteres,
 }) {
   return (
     <TextInput
-      style={[styles.input, estilo]}
+      style={[styles.input, multilinea && styles.multilinea, estilo]}
       accessibilityLabel={etiquetaAccesible}
       keyboardType={tipoTeclado}
       autoComplete={autocompletar}
@@ -36,7 +42,10 @@ export default function InputTexto({
       value={valor}
       onChangeText={alCambiar}
       secureTextEntry={esPassword}
-      autoCapitalize="none"
+      autoCapitalize={mayusculas}
+      multiline={multilinea}
+      textAlignVertical={multilinea ? 'top' : undefined}
+      maxLength={maxCaracteres}
     />
   );
 }
@@ -51,5 +60,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#3B2A25',
     marginBottom: 12,
+  },
+  multilinea: {
+    minHeight: 88,
   },
 });

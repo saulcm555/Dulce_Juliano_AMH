@@ -1,15 +1,38 @@
-import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import { Alert, Platform } from 'react-native';
 import NuevoPedidoModal from '../src/components/NuevoPedidoModal';
+import { NegocioProvider } from '../src/contexto/NegocioContext';
 import NotificacionesPush from '../src/screens/NotificacionesPush';
+import { ErrorApi } from '../src/servicios/api';
+import { listarClientes } from '../src/servicios/clientes';
+
+/** Día (10 de mayo de 2099) y hora (15:30) que "elige" el selector nativo simulado. */
+const ENTREGA = new Date(2099, 4, 10, 15, 30);
 
 jest.mock('@react-native-vector-icons/ionicons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default
 );
+// El selector de @expo/ui es nativo; en la prueba es un botón que devuelve una fecha fija.
+jest.mock('@expo/ui/community/datetime-picker', () => {
+  const { Pressable, Text } = require('react-native');
+  return {
+    DateTimePicker: ({ mode, onValueChange }) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Selector nativo ${mode}`}
+        onPress={() => onValueChange({}, mode === 'date' ? new Date(2099, 4, 10) : new Date(2000, 0, 1, 15, 30))}
+      >
+        <Text>{mode}</Text>
+      </Pressable>
+    ),
+  };
+});
+jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
+jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn() }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -24,10 +47,13 @@ jest.mock('expo-notifications', () => ({
   getExpoPushTokenAsync: jest.fn(),
 }));
 
+const cliente = { id: 4, nombreCompleto: 'María Zambrano', telefono: '0991234214', pedidosActivos: 0 };
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  listarClientes.mockResolvedValue({ datos: [cliente], paginacion: { pagina: 1, limite: 5, total: 1 } });
   Notifications.getPermissionsAsync.mockResolvedValue({ status: 'granted' });
   Notifications.setNotificationChannelAsync.mockResolvedValue(null);
   Notifications.scheduleNotificationAsync.mockResolvedValue('notificacion-1');
@@ -40,107 +66,263 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-test('el registro simulado conserva sus adjuntos y no programa notificaciones', async () => {
-  const vista = await render(<NuevoPedidoModal alCerrar={jest.fn()} />);
-
-  await fireEvent.press(vista.getByLabelText('Elegir de galería: Referencia del pastel'));
-  expect(vista.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
-  await fireEvent.press(vista.getByRole('button', { name: 'Simular registro' }));
-
-  expect(Alert.alert).toHaveBeenCalledWith(
-    'Registro simulado',
-    expect.stringContaining('no se ha guardado un pedido'),
-    expect.any(Array),
-    { cancelable: false }
+/** @param {Partial<{ alCerrar: () => void, alGuardar: (...args: any[]) => Promise<any> }>} [props] */
+function abrir(props = {}) {
+  return render(
+    <NegocioProvider alSesionVencida={jest.fn()}>
+      <NuevoPedidoModal alCerrar={jest.fn()} {...props} />
+    </NegocioProvider>
   );
-  expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-});
+}
 
-test('un guardado fallido conserva los adjuntos y permite intentarlo nuevamente', async () => {
-  const guardar = jest.fn().mockResolvedValue({ status: 500 });
-  const vista = await render(<NuevoPedidoModal alCerrar={jest.fn()} alGuardar={guardar} />);
-  await fireEvent.press(vista.getByLabelText('Elegir de galería: Referencia del pastel'));
+/** Llena los campos obligatorios con un cliente existente y una entrega el 10 de mayo de 2099 a las 15:30. */
+async function llenarFormulario({ abono } = {}) {
+  await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
+  await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
+  await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
+  await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
+  await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+  await fireEvent.press(screen.getByLabelText('Selector nativo date'));
+  await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+  await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+  await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+  if (abono) await fireEvent.changeText(screen.getByLabelText('Abono inicial (opcional)'), abono);
+}
 
-  await fireEvent.press(vista.getByRole('button', { name: 'Guardar pedido' }));
+const pedidoEsperado = {
+  clienteId: 4,
+  tipoProducto: 'Pastel',
+  sabor: 'Chocolate',
+  porciones: 20,
+  diseno: 'Crema rosa',
+  fechaEntrega: ENTREGA.toISOString(),
+  costoTotal: 35,
+};
 
-  expect(guardar).toHaveBeenCalledWith({
-    referencia: { uri: 'file:///pastel.jpg', width: 100, height: 100 },
-    comprobante: null,
+describe('formulario', () => {
+  test('no envía nada si faltan datos y marca cada campo', async () => {
+    const guardar = jest.fn();
+    await abrir({ alGuardar: guardar });
+    await screen.findByLabelText('Elegir a María Zambrano');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(guardar).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalledWith('Revisa el pedido', expect.stringContaining('campos marcados'));
+    expect(screen.getByText('Elige un cliente o registra uno nuevo.')).toBeTruthy();
+    expect(screen.getByText('Describe el diseño o la decoración.')).toBeTruthy();
+    expect(screen.getByText('Elige la fecha y la hora de entrega.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Flores');
+    expect(screen.queryByText('Describe el diseño o la decoración.')).toBeNull();
   });
-  expect(Alert.alert).toHaveBeenLastCalledWith(
-    'No se pudo guardar el pedido', expect.stringContaining('El servidor no confirmó')
-  );
-  expect(vista.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
-  expect(vista.getByRole('button', { name: 'Guardar pedido' })).toBeEnabled();
-  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+  test('el selector une el día y la hora elegidos', async () => {
+    await abrir();
+    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
+    expect(screen.getByLabelText(/^Fecha de entrega: \S+ 10 may 2099$/)).toBeTruthy();
+    expect(screen.queryByLabelText('Selector nativo date')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+    expect(screen.getByLabelText('Hora de entrega: 15:30')).toBeTruthy();
+    expect(screen.getByLabelText(/^Fecha de entrega: \S+ 10 may 2099$/)).toBeTruthy();
+  });
+
+  test('muestra el saldo que quedará y avisa si el abono supera el costo', async () => {
+    const guardar = jest.fn();
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario({ abono: '15,50' });
+    expect(screen.getByText('Saldo pendiente: $19,50')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Abono inicial (opcional)'), '40');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+    expect(screen.getByText('El abono no puede superar el costo total.')).toBeTruthy();
+    expect(guardar).not.toHaveBeenCalled();
+  });
+
+  test('sin alGuardar simula el registro y no programa notificaciones', async () => {
+    await abrir();
+    await llenarFormulario();
+    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+    expect(screen.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Simular registro' }));
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Registro simulado',
+      expect.stringContaining('no se ha guardado un pedido'),
+      expect.any(Array),
+      { cancelable: false }
+    );
+    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
 });
 
-test('bloquea otro envío, los adjuntos y el cierre mientras espera al servidor', async () => {
-  let confirmar;
-  const respuestaPendiente = new Promise((resolve) => { confirmar = resolve; });
-  const guardar = jest.fn().mockReturnValue(respuestaPendiente);
-  const cerrar = jest.fn();
-  const vista = await render(<NuevoPedidoModal alCerrar={cerrar} alGuardar={guardar} />);
-  const usuario = userEvent.setup();
+describe('guardado', () => {
+  test('entrega a alGuardar el pedido con anticipo, el cliente y las imágenes', async () => {
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario({ abono: '15' });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Transferencia' }));
+    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
 
-  await usuario.press(vista.getByRole('button', { name: 'Guardar pedido' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
-  expect(guardar).toHaveBeenCalledTimes(1);
-  expect(vista.getByRole('button', { name: 'Guardar pedido' })).toBeDisabled();
-  expect(vista.getByLabelText('Cerrar registro de pedido')).toBeDisabled();
-  expect(vista.getByLabelText('Elegir de galería: Referencia del pastel')).toBeDisabled();
-  await fireEvent(vista.root, 'requestClose');
-  expect(cerrar).not.toHaveBeenCalled();
-  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(guardar).toHaveBeenCalledWith({
+      clienteNuevo: null,
+      pedido: { ...pedidoEsperado, anticipo: { monto: 15, metodo: 'transferencia' } },
+      imagenes: { referencia: { uri: 'file:///pastel.jpg', width: 100, height: 100 }, comprobante: null },
+    });
+    expect(Alert.alert).toHaveBeenLastCalledWith('Pedido guardado', expect.any(String), expect.any(Array), { cancelable: false });
+  });
 
-  await act(async () => { confirmar({ status: 201 }); });
+  test('con un cliente nuevo envía sus datos para crearlo', async () => {
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await fireEvent.press(await screen.findByLabelText('Registrar cliente nuevo'));
+    await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'Ana Ruiz');
+    await fireEvent.changeText(screen.getByLabelText('Teléfono del cliente nuevo'), '099 123 4567');
+    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
+    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
+    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
+    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
+    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
 
-  expect(vista.getByRole('button', { name: 'Pedido guardado' })).toBeDisabled();
-  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-  expect(guardar).toHaveBeenCalledTimes(1);
-  const botones = Alert.alert.mock.calls.at(-1)[2];
-  await act(() => botones[0].onPress());
-  expect(cerrar).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({
+      clienteNuevo: { nombreCompleto: 'Ana Ruiz', telefono: '0991234567' },
+      pedido: { ...pedidoEsperado, clienteId: null },
+    }));
+  });
+
+  test('muestra en cada campo los errores que devuelve la API', async () => {
+    const guardar = jest.fn().mockRejectedValue(new ErrorApi('Revisa los datos enviados.', 400, {
+      fechaEntrega: 'La fecha de entrega debe ser posterior al momento actual.',
+      'anticipo.monto': 'Debe ser mayor que 0.',
+    }));
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario({ abono: '5' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(screen.getByText('La fecha de entrega debe ser posterior al momento actual.')).toBeTruthy();
+    expect(screen.getByText('Debe ser mayor que 0.')).toBeTruthy();
+    expect(Alert.alert).toHaveBeenLastCalledWith('No se pudo guardar el pedido', expect.stringContaining('campos marcados'));
+    expect(screen.getByRole('button', { name: 'Guardar pedido' })).toBeEnabled();
+  });
+
+  test('un guardado fallido conserva los datos y los adjuntos para intentarlo de nuevo', async () => {
+    const guardar = jest.fn().mockResolvedValue({ status: 500 });
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario();
+    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(Alert.alert).toHaveBeenLastCalledWith(
+      'No se pudo guardar el pedido', expect.stringContaining('El servidor no confirmó')
+    );
+    expect(screen.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
+    expect(screen.getByLabelText('Sabor').props.value).toBe('Chocolate');
+    expect(screen.getByRole('button', { name: 'Guardar pedido' })).toBeEnabled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  test('bloquea otro envío, los campos y el cierre mientras espera al servidor', async () => {
+    let confirmar;
+    const respuestaPendiente = new Promise((resolve) => { confirmar = resolve; });
+    const guardar = jest.fn().mockReturnValue(respuestaPendiente);
+    const cerrar = jest.fn();
+    const vista = await abrir({ alCerrar: cerrar, alGuardar: guardar });
+    await llenarFormulario();
+    const usuario = userEvent.setup();
+
+    await usuario.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(guardar).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Guardar pedido' })).toBeDisabled();
+    expect(screen.getByLabelText('Cerrar registro de pedido')).toBeDisabled();
+    expect(screen.getByLabelText('Elegir de galería: Referencia del pastel')).toBeDisabled();
+    expect(screen.getByLabelText('Sabor').props.editable).toBe(false);
+    await fireEvent(vista.root, 'requestClose');
+    expect(cerrar).not.toHaveBeenCalled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    await act(async () => { confirmar({ status: 201 }); });
+
+    expect(screen.getByRole('button', { name: 'Pedido guardado' })).toBeDisabled();
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(guardar).toHaveBeenCalledTimes(1);
+    const botones = Alert.alert.mock.calls.at(-1)[2];
+    await act(() => botones[0].onPress());
+    expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  test('informa por separado el fallo de notificación después de guardar', async () => {
+    Notifications.scheduleNotificationAsync.mockRejectedValue(new Error('Sin servicio'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+    expect(Alert.alert).toHaveBeenLastCalledWith(
+      'Pedido guardado',
+      expect.stringContaining('No se pudo mostrar la notificación local'),
+      expect.any(Array),
+      { cancelable: false }
+    );
+    expect(screen.getByRole('button', { name: 'Pedido guardado' })).toBeDisabled();
+    expect(guardar).toHaveBeenCalledTimes(1);
+  });
 });
 
-test('informa por separado el fallo de notificación después de guardar', async () => {
-  Notifications.scheduleNotificationAsync.mockRejectedValue(new Error('Sin servicio'));
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const guardar = jest.fn().mockResolvedValue({ status: 201 });
-  const vista = await render(<NuevoPedidoModal alCerrar={jest.fn()} alGuardar={guardar} />);
+describe('selector de fecha en web', () => {
+  test('acepta la fecha y la hora escritas', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
+    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
+    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
+    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
+    await fireEvent.changeText(screen.getByLabelText('Fecha de entrega, año-mes-día'), '2099-05-10');
+    await fireEvent.changeText(screen.getByLabelText('Hora de entrega, horas y minutos'), '15:30');
+    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
 
-  await fireEvent.press(vista.getByRole('button', { name: 'Guardar pedido' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
-  expect(Alert.alert).toHaveBeenLastCalledWith(
-    'Pedido guardado',
-    expect.stringContaining('No se pudo mostrar la notificación local'),
-    expect.any(Array),
-    { cancelable: false }
-  );
-  expect(vista.getByRole('button', { name: 'Pedido guardado' })).toBeDisabled();
-  expect(guardar).toHaveBeenCalledTimes(1);
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ pedido: pedidoEsperado }));
+  });
 });
 
-test('el botón de Saul sigue generando el token con el canal compartido', async () => {
-  const vista = await render(<NotificacionesPush />);
+describe('notificaciones push', () => {
+  test('el botón de Saul sigue generando el token con el canal compartido', async () => {
+    const vista = await render(<NotificacionesPush />);
 
-  await fireEvent.press(vista.getByText('Generar Token'));
+    await fireEvent.press(vista.getByText('Generar Token'));
 
-  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
-  expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: 'proyecto-prueba' });
-  expect(vista.getByText('ExponentPushToken[prueba]')).toBeTruthy();
-  expect(vista.getByText('Token generado correctamente.')).toBeTruthy();
-  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-});
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
+    expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: 'proyecto-prueba' });
+    expect(vista.getByText('ExponentPushToken[prueba]')).toBeTruthy();
+    expect(vista.getByText('Token generado correctamente.')).toBeTruthy();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
 
-test('en web el panel no intenta generar un token nativo', async () => {
-  jest.replaceProperty(Platform, 'OS', 'web');
-  const vista = await render(<NotificacionesPush />);
+  test('en web el panel no intenta generar un token nativo', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const vista = await render(<NotificacionesPush />);
 
-  await fireEvent.press(vista.getByText('Generar Token'));
+    await fireEvent.press(vista.getByText('Generar Token'));
 
-  expect(vista.getByText('La generación de tokens está disponible en Android y iOS.')).toBeTruthy();
-  expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
-  expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(vista.getByText('La generación de tokens está disponible en Android y iOS.')).toBeTruthy();
+    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+  });
 });
