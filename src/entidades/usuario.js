@@ -1,13 +1,9 @@
 /**
- * Familiar con acceso al sistema.
+ * Integrante de la familia con acceso al sistema (`GET /auth/me`).
  * @typedef {Object} Usuario
- * @property {string} id
+ * @property {number} id
  * @property {string} nombre
  * @property {string} correo
- * @property {string} [telefono]
- * @property {'gerente' | 'usuario'} rol
- * @property {boolean} activo
- * @property {string} creadoEn - Fecha ISO
  */
 
 export {};
