@@ -10,6 +10,9 @@ import NotificacionesPush from '../src/screens/NotificacionesPush';
 import { ErrorApi } from '../src/servicios/api';
 import { crearCliente, listarClientes } from '../src/servicios/clientes';
 import { crearPedido, subirImagen } from '../src/servicios/pedidos';
+import { consultarFeriados } from '../src/servicios/feriados';
+
+jest.mock('../src/servicios/feriados', () => ({ consultarFeriados: jest.fn() }));
 
 /** Día (10 de mayo de 2099) y hora (15:30) que "elige" el selector nativo simulado. */
 const ENTREGA = new Date(2099, 4, 10, 15, 30);
@@ -58,6 +61,7 @@ const cliente = { id: 4, nombreCompleto: 'María Zambrano', telefono: '099123421
 
 beforeEach(() => {
   jest.clearAllMocks();
+  consultarFeriados.mockResolvedValue([]);
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   listarClientes.mockResolvedValue({ datos: [cliente], paginacion: { pagina: 1, limite: 5, total: 1 } });
@@ -150,6 +154,26 @@ describe('formulario', () => {
 });
 
 describe('guardado', () => {
+  test('avisa que la entrega cae en feriado y permite guardar el pedido real', async () => {
+    consultarFeriados.mockResolvedValue([{ fecha: '2099-05-10', nombre: 'Feriado de prueba' }]);
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario();
+    expect(await screen.findByText('La entrega coincide con un feriado nacional')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ pedido: pedidoEsperado }), expect.anything());
+  });
+
+  test('permite guardar si la API externa falla y explica que no pudo verificar la fecha', async () => {
+    consultarFeriados.mockRejectedValue(new Error('Sin conexión.'));
+    const guardar = jest.fn().mockResolvedValue({ status: 201 });
+    await abrir({ alGuardar: guardar });
+    await llenarFormulario();
+    expect(await screen.findByText(/La fecha no pudo verificarse/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
+    expect(guardar).toHaveBeenCalledTimes(1);
+  });
+
   test('entrega a alGuardar el pedido con anticipo, el cliente y las imágenes', async () => {
     const guardar = jest.fn().mockResolvedValue({ status: 201 });
     await abrir({ alGuardar: guardar });

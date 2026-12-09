@@ -26,7 +26,7 @@ export function Navegacion() {
     >
       <Stack.Protected guard={estado === 'autenticado'}>
         <Stack.Screen name="index" options={{ title: 'Hoy', headerShown: false }} />
-        <Stack.Screen name="publicaciones" options={{ title: 'Guía de pedidos' }} />
+        <Stack.Screen name="publicaciones" options={{ title: 'Feriados de Ecuador' }} />
         <Stack.Screen name="pedido/[id]" options={{ title: 'Pedido' }} />
       </Stack.Protected>
       <Stack.Protected guard={estado === 'sin-sesion'}>

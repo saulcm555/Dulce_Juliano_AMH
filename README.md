@@ -115,7 +115,7 @@ Para la revisión en un dispositivo real, completa esta lista (las pruebas autom
 
 - [ ] `/health` accesible desde el teléfono/emulador.
 - [ ] Entrar con la cuenta de laboratorio; Hoy muestra `LAB_NAME`.
-- [ ] Guía de pedidos y pantallas existentes accesibles.
+- [ ] Calendario de feriados de Ecuador y pantallas existentes accesibles.
 - [ ] Cerrar y reabrir la app móvil; valida el token y recupera el nombre.
 - [ ] Sin red al reabrir: conserva el token; al volver la red, Reintentar entra.
 - [ ] API rechaza el token (rotar clave o dejarlo vencer): regresa al login con explicación.
@@ -146,3 +146,16 @@ Con la API iniciada y `backend:demo` ejecutado, en un teléfono o emulador:
 - [ ] Cerrar sesión, detener la API y volver a entrar: no queda información guardada del negocio.
 
 Consulta el [contrato del backend](backend/README.md): endpoints de clientes, pedidos, pagos, imágenes y finanzas, reglas de negocio y ejemplos para consumirlos desde la app.
+
+## Feriados de Ecuador
+
+Inicio permite consultar los próximos feriados nacionales del año actual y del siguiente. Al registrar un pedido, se comprueba la fecha de entrega con Nager.Date v4 y se avisa si coincide con un feriado. Se puede guardar igualmente. Si la consulta falla, la app lo indica y permite reintentar; el servicio externo no recibe datos del cliente ni el token de sesión. No requiere configuración adicional.
+
+La cobertura es la del proveedor: feriados públicos nacionales, sin feriados locales ni cambios extraordinarios aún no registrados. La [sección de integración de APIs](docs/informe-integracion-apis.md) documenta el contrato, los límites y las pruebas.
+
+Comprobaciones manuales pendientes para un teléfono:
+
+- [ ] Abrir el calendario desde Inicio y alternar entre el año actual y el siguiente.
+- [ ] Elegir en un pedido una fecha listada como feriado: aparece el aviso y el pedido se guarda.
+- [ ] Elegir otro día del mismo año: desaparece la coincidencia sin consultar otra vez.
+- [ ] Sin acceso a Internet, elegir una fecha o volver a consultar: se informa que no pudo verificarse y se ofrece Reintentar. Se conserva la posibilidad de guardar si la API propia está disponible.

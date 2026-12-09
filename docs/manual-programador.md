@@ -11,6 +11,7 @@ Guía para quien mantenga o amplíe la app móvil y su API. El arranque, la red 
 | 5. Modelo de datos | Parte 1 |
 | 6. Seguridad | Parte 1 |
 | 7. Pruebas de la app | Parte 2 |
+| 8. API externa de feriados | Parte 3 |
 
 ---
 
@@ -266,3 +267,13 @@ npm run typecheck
 | `DetallePedido.test.jsx` | Detalle: abonos, anulación con motivo, cambios de estado, no entregar con saldo, fotos. |
 
 La prueba manual en un teléfono está en la lista del [README](../README.md#prueba-manual-de-pedidos-clientes-y-finanzas).
+
+## 8. API externa de feriados
+
+La integración usa Nager.Date v4 para feriados públicos nacionales de Ecuador. El servicio [`feriados.js`](../src/servicios/feriados.js) llama por HTTPS a `/api/v4/Holidays/EC/{anio}`, valida el contrato y devuelve `{ fecha, nombre }`. No usa `solicitarConSesion`: el JWT del negocio nunca se envía al proveedor externo. No requiere variables de entorno ni paquetes adicionales.
+
+[`useFeriados`](../src/hooks/useFeriados.js) separa el estado de React de la consulta HTTP, cancela solicitudes al cambiar de año o salir, y descarta respuestas tardías. [`AvisoFeriado`](../src/components/AvisoFeriado.jsx) compara la fecha civil del proveedor con `claveDelDia(fechaEntrega)` en hora local; muestra la coincidencia junto al selector de entrega y permite guardar. Sin respuesta, explica que no pudo verificar la fecha y ofrece reintento, sin bloquear el registro.
+
+Inicio enlaza con [`FeriadosScreen`](../src/screens/FeriadosScreen.jsx), que permite consultar fechas futuras del año actual y del siguiente. Se conserva `/publicaciones` como ruta protegida compatible con enlaces previos. La interfaz reutiliza `EstadoLista`, `BotonPrincipal` y los formatos de fecha existentes.
+
+El tiempo máximo es de 10 segundos y cubre cabeceras y lectura del JSON. Las pruebas `Feriados.test.js`, `FeriadosScreen.test.jsx` y los casos nuevos de `NuevoPedidoModal.test.jsx` cubren contrato, errores, cancelación, fechas, reintento y guardado. La sección para el informe, sus fuentes y los límites de cobertura están en [Integración de APIs](informe-integracion-apis.md).

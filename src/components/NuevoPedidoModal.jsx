@@ -11,6 +11,7 @@ import {
   armarDatosPedido, ETIQUETAS_METODO, METODOS_PAGO, parsearMonto, TIPOS_PRODUCTO, validarPedido, valoresIniciales,
 } from '../utils/formularioPedido';
 import InputTexto from './InputTexto';
+import AvisoFeriado from './AvisoFeriado';
 import SelectorCliente, { MensajeError } from './SelectorCliente';
 import SelectorFechaHora from './SelectorFechaHora';
 
@@ -272,6 +273,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                 />
                 <View style={styles.separador} />
                 <MensajeError texto={errores.fechaEntrega} />
+                <AvisoFeriado fecha={valores.fechaEntrega} />
               </Seccion>
 
               <Seccion titulo="Pago">

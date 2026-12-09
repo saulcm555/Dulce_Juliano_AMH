@@ -92,10 +92,10 @@ export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, a
       ) : null}
 
       <Link href="/publicaciones" asChild>
-        <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Guía de pedidos">
+        <Pressable style={styles.siguiente} accessibilityRole="link" accessibilityLabel="Próximos feriados de Ecuador">
           <View style={styles.siguienteTextos}>
-            <Text style={styles.siguienteTitulo}>Guía de pedidos</Text>
-            <Text style={styles.siguienteDetalle}>Consejos para preparar y entregar cada encargo</Text>
+            <Text style={styles.siguienteTitulo}>Próximos feriados de Ecuador</Text>
+            <Text style={styles.siguienteDetalle}>Consulta las fechas para planificar tus entregas</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
         </Pressable>
