@@ -1,3 +1,4 @@
+import { registrarEventoTecnico } from './registroTecnico';
 import { API_URL } from '../config/api';
 
 const TIEMPO_LIMITE_MS = 15000;
@@ -105,20 +106,22 @@ export async function solicitar(ruta, opciones = {}) {
       body: formulario ?? (cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined),
       signal: controller.signal,
     });
-  } catch (error) {
-    // Ayuda a distinguir una red caída de un error al armar la petición (por ejemplo, un FormData
-    // que fetch no acepta). Solo en desarrollo y sin consulta, cuerpo ni token.
-    if (__DEV__ && !agotado) console.warn(`[api] ${metodo} ${ruta} falló antes de recibir respuesta:`, error?.message ?? error);
+  } catch {
+    void registrarEventoTecnico({ servicio: 'negocio', categoria: agotado ? 'timeout' : 'red' });
     throw new ErrorApi(agotado ? MENSAJE_TIEMPO_AGOTADO : MENSAJE_SIN_CONEXION);
   } finally {
     clearTimeout(temporizador);
   }
 
-  if (!respuesta.ok) throw errorDesdeRespuesta(respuesta.status, await leerCuerpoError(respuesta));
+  if (!respuesta.ok) {
+    void registrarEventoTecnico({ servicio: 'negocio', categoria: 'http', estadoHttp: respuesta.status });
+    throw errorDesdeRespuesta(respuesta.status, await leerCuerpoError(respuesta));
+  }
   if (respuesta.status === 204) return null;
   try {
     return await respuesta.json();
   } catch {
+    void registrarEventoTecnico({ servicio: 'negocio', categoria: 'respuesta', estadoHttp: respuesta.status });
     throw new ErrorApi('El servidor devolvió una respuesta que no se pudo leer.', respuesta.status);
   }
 }

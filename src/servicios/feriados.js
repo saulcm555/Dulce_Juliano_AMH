@@ -1,3 +1,6 @@
+import { registrarEventoTecnico } from './registroTecnico';
+
+let falloAnterior = false;
 const BASE_URL = 'https://nagerholidays.com/api/v4/Holidays/EC';
 export const TIEMPO_LIMITE_FERIADOS_MS = 10000;
 
@@ -36,12 +39,14 @@ export async function consultarFeriados(anio, { signal } = {}) {
     controlador.abort();
   }, TIEMPO_LIMITE_FERIADOS_MS);
 
+  let estadoHttp = 0;
   try {
     const respuesta = await fetch(`${BASE_URL}/${anio}`, {
       signal: controlador.signal,
       headers: { Accept: 'application/json' },
       credentials: 'omit',
     });
+    estadoHttp = respuesta.status;
     if (!respuesta.ok) throw new Error(ERROR_CONEXION_FERIADOS);
     const datos = await respuesta.json();
     if (!Array.isArray(datos) || !datos.every((f) =>
@@ -54,6 +59,10 @@ export async function consultarFeriados(anio, { signal } = {}) {
     const feriados = datos.filter((f) => f.nationalHoliday && f.holidayTypes.includes('Public'))
       .map((f) => ({ fecha: f.date, nombre: f.name.trim() }));
     const unicos = new Map(feriados.map((f) => [`${f.fecha}:${f.nombre}`, f]));
+    if (falloAnterior) {
+      void registrarEventoTecnico({ servicio: 'feriados', categoria: 'recuperacion', estadoHttp });
+      falloAnterior = false;
+    }
     return [...unicos.values()].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre));
   } catch (error) {
     if (signal?.aborted) {
@@ -61,6 +70,9 @@ export async function consultarFeriados(anio, { signal } = {}) {
       cancelacion.name = 'AbortError';
       throw cancelacion;
     }
+    falloAnterior = true;
+    void registrarEventoTecnico({ servicio: 'feriados', estadoHttp,
+      categoria: agotado ? 'timeout' : estadoHttp >= 400 ? 'http' : estadoHttp ? 'respuesta' : 'red' });
     if (agotado) throw new Error(ERROR_TIEMPO_FERIADOS);
     if (error instanceof Error && error.message === ERROR_RESPUESTA) throw error;
     throw new Error(ERROR_CONEXION_FERIADOS);
