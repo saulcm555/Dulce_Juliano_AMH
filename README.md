@@ -159,3 +159,11 @@ Comprobaciones manuales pendientes para un teléfono:
 - [ ] Elegir en un pedido una fecha listada como feriado: aparece el aviso y el pedido se guarda.
 - [ ] Elegir otro día del mismo año: desaparece la coincidencia sin consultar otra vez.
 - [ ] Sin acceso a Internet, elegir una fecha o volver a consultar: se informa que no pudo verificarse y se ofrece Reintentar. Se conserva la posibilidad de guardar si la API propia está disponible.
+
+## Documentación
+
+- [Manual de implementación](docs/manual-de-implementacion.md)
+- [Plan y registro de pruebas](docs/pruebas/plan-de-pruebas-manuales.md)
+- [Revisión de rendimiento](docs/calidad/revision-de-rendimiento.md)
+- [Deuda técnica](docs/calidad/deuda-tecnica.md)
+- [Build e instalación del APK](docs/build/guia-de-build-apk.md)
