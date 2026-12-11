@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { AccesoLocal, useSesion } from '../contexto/AccesoLocal';
 import { NegocioProvider } from '../contexto/NegocioContext';
+import { RecordatoriosProvider } from '../contexto/RecordatoriosContext';
 import EstadoSesion from '../components/EstadoSesion';
 import { useFuentes } from '../hooks/useFuentes';
 import { colores, tipografia } from '../tema';
@@ -26,7 +27,7 @@ export default function Layout() {
     <AccesoLocal>
       {/* Aquí y no en App.js: las rutas privadas (Hoy y el detalle de un pedido) comparten las consultas. */}
       <NegocioProvider>
-        <Navegacion />
+        <RecordatoriosProvider><Navegacion /></RecordatoriosProvider>
       </NegocioProvider>
     </AccesoLocal>
   );

@@ -56,7 +56,7 @@ export async function createApp({ db, config, reloj }) {
 
   // Un hash de respaldo hace el mismo trabajo criptográfico si el correo no existe.
   const dummyHash = await hashPassword('cuenta-inexistente');
-  const buscarIntegrante = db.prepare('SELECT id, password_hash FROM integrantes WHERE correo = ?');
+  const buscarIntegrante = db.prepare('SELECT id, password_hash FROM integrantes WHERE correo = ? AND id = (SELECT MIN(id) FROM integrantes)');
   app.post('/auth/login', rateLimit({
     windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' },

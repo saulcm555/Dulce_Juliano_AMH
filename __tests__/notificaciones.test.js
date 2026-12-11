@@ -1,235 +1,89 @@
-import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { beforeEach, afterEach, expect, jest, test } from '@jest/globals';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
-import {
-  configurarPresentacionNotificaciones,
-  guardarPedidoConNotificacion,
-  mostrarAviso,
-  solicitarPermisos,
-} from '../src/servicios/notificaciones';
+import { planificarEntregas } from '../src/utils/recordatorios';
+import { sincronizarRecordatorios, cancelarRecordatorios } from '../src/servicios/notificaciones';
 
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { MAX: 5 },
-  getPermissionsAsync: jest.fn(),
-  requestPermissionsAsync: jest.fn(),
-  setNotificationChannelAsync: jest.fn(),
-  setNotificationHandler: jest.fn(),
-  scheduleNotificationAsync: jest.fn(),
-  getExpoPushTokenAsync: jest.fn(),
+  AndroidImportance: { MAX: 5 }, SchedulableTriggerInputTypes: { DATE: 'date' },
+  getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
+  setNotificationChannelAsync: jest.fn(), setNotificationHandler: jest.fn(),
+  getAllScheduledNotificationsAsync: jest.fn(), scheduleNotificationAsync: jest.fn(),
+  cancelScheduledNotificationAsync: jest.fn(), getPresentedNotificationsAsync: jest.fn(), dismissNotificationAsync: jest.fn(),
 }));
-
+const ahora = Date.parse('2027-01-10T12:00:00-05:00');
+const pedido = (cambios = {}) => ({ id: 1, codigo: 'DJ-1001', estado: 'pendiente', fechaEntrega: '2027-01-10T15:00:00-05:00', ...cambios });
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(Date, 'now').mockReturnValue(ahora);
   jest.replaceProperty(Platform, 'OS', 'android');
-  Notifications.getPermissionsAsync.mockResolvedValue({ status: 'granted' });
-  Notifications.requestPermissionsAsync.mockResolvedValue({ status: 'granted' });
-  Notifications.setNotificationChannelAsync.mockResolvedValue(null);
-  Notifications.scheduleNotificationAsync.mockResolvedValue('notificacion-1');
+  Notifications.getPermissionsAsync.mockResolvedValue({ granted: true, status: 'granted' });
+  Notifications.getAllScheduledNotificationsAsync.mockResolvedValue([]);
+  Notifications.getPresentedNotificationsAsync.mockResolvedValue([]);
+  Notifications.scheduleNotificationAsync.mockResolvedValue('id');
 });
-
 afterEach(() => jest.restoreAllMocks());
 
-describe('confirmación del servidor', () => {
-  test.each([200, 201, 204, 299])('notifica una vez después de HTTP %i', async (status) => {
-    const respuesta = { status };
-    const guardar = jest.fn().mockResolvedValue(respuesta);
-
-    await expect(guardarPedidoConNotificacion(guardar)).resolves.toEqual({
-      respuesta,
-      notificacion: 'enviada',
-    });
-
-    expect(guardar).toHaveBeenCalledTimes(1);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
-      content: {
-        title: 'Encargo guardado',
-        body: 'El nuevo encargo se guardó correctamente.',
-        sound: 'default',
-      },
-      trigger: { channelId: 'pedidos' },
-    });
-    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    { status: 199 },
-    { status: 300 },
-    { status: 400 },
-    { status: 500 },
-    { status: '201' },
-    { status: 200.5 },
-    { status: NaN },
-    { status: Infinity },
-    { status: true },
-    { ok: true },
-    {},
-    null,
-    undefined,
-  ])('rechaza una respuesta sin confirmación válida: %p', async (respuesta) => {
-    await expect(guardarPedidoConNotificacion(async () => respuesta))
-      .rejects.toThrow('El servidor no confirmó el guardado');
-
-    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
-
-  test('espera la confirmación antes de tocar las API de notificaciones', async () => {
-    let confirmar;
-    const respuestaPendiente = new Promise((resolve) => { confirmar = resolve; });
-    const operacion = guardarPedidoConNotificacion(() => respuestaPendiente);
-
-    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-
-    confirmar({ status: 201 });
-    await operacion;
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-  });
-
-  test('propaga un error de red sin solicitar permisos ni notificar', async () => {
-    const error = new Error('Sin conexión');
-    const guardar = jest.fn().mockRejectedValue(error);
-
-    await expect(guardarPedidoConNotificacion(guardar)).rejects.toBe(error);
-    expect(guardar).toHaveBeenCalledTimes(1);
-    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
+test('programa una hora antes y a la entrega, respetando el offset de la fecha', () => {
+  const plan = planificarEntregas([pedido()], ahora);
+  expect(plan.map((p) => p.fecha)).toEqual([Date.parse('2027-01-10T14:00:00-05:00'), Date.parse('2027-01-10T15:00:00-05:00')]);
 });
-
-describe('permisos y plataformas', () => {
-  test('crea el canal antes de pedir permisos y notifica si se conceden', async () => {
-    Notifications.getPermissionsAsync.mockResolvedValue({ status: 'undetermined' });
-
-    await guardarPedidoConNotificacion(async () => ({ status: 201 }));
-
-    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith('pedidos', {
-      name: 'Pedidos',
-      importance: AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#8E3B4D',
-    });
-    expect(Notifications.setNotificationChannelAsync.mock.invocationCallOrder[0])
-      .toBeLessThan(Notifications.requestPermissionsAsync.mock.invocationCallOrder[0]);
-    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-  });
-
-  test('si Android no puede crear el canal (Expo Go) notifica por el canal predeterminado', async () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-    Notifications.setNotificationChannelAsync.mockRejectedValueOnce(new Error(
-      "Call to function 'ExpoNotificationChannelManager.setNotificationChannelAsync' has been rejected."
-    ));
-
-    await expect(guardarPedidoConNotificacion(async () => ({ status: 201 })))
-      .resolves.toEqual({ respuesta: { status: 201 }, notificacion: 'enviada' });
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({ trigger: null }));
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('No se pudo crear el canal'), expect.anything());
-  });
-
-  test('el aviso nombra el código del pedido guardado', async () => {
-    await guardarPedidoConNotificacion(async () => ({ status: 201, pedido: { codigo: 'DJ-1018' } }));
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
-      content: expect.objectContaining({ body: 'El pedido DJ-1018 se guardó correctamente.' }),
-      trigger: { channelId: 'pedidos' },
-    }));
-  });
-
-  test('conserva el guardado cuando se deniegan los permisos', async () => {
-    Notifications.getPermissionsAsync.mockResolvedValue({ status: 'denied' });
-    Notifications.requestPermissionsAsync.mockResolvedValue({ status: 'denied' });
-
-    await expect(guardarPedidoConNotificacion(async () => ({ status: 201 })))
-      .resolves.toEqual({ respuesta: { status: 201 }, notificacion: 'sin-permiso' });
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
-
-  test('en iOS usa entrega inmediata sin crear un canal Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
-    await guardarPedidoConNotificacion(async () => ({ status: 201 }));
-
-    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ trigger: null })
-    );
-  });
-
-  test('en web guarda sin llamar a ninguna API nativa de notificaciones', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-    configurarPresentacionNotificaciones();
-    expect(await solicitarPermisos()).toBe(false);
-
-    await expect(guardarPedidoConNotificacion(async () => ({ status: 201 })))
-      .resolves.toEqual({ respuesta: { status: 201 }, notificacion: 'no-disponible' });
-
-    for (const metodo of Object.values(Notifications).filter(jest.isMockFunction)) {
-      expect(metodo).not.toHaveBeenCalled();
-    }
-  });
-
-  test('configura banners y sonido en primer plano sin pedir permisos', async () => {
-    configurarPresentacionNotificaciones();
-
-    const { handleNotification } = Notifications.setNotificationHandler.mock.calls[0][0];
-    await expect(handleNotification()).resolves.toEqual({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    });
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-  });
+test('descarta fechas inválidas, entregados y cancelados y nunca dispara inmediatamente', () => {
+  const plan = planificarEntregas([pedido({ fechaEntrega: 'no' }), pedido({ estado: 'entregado' }), pedido({ estado: 'cancelado' }), pedido({ fechaEntrega: new Date(ahora).toISOString() })], ahora);
+  expect(plan).toEqual([]);
 });
-
-describe('fallos posteriores al guardado', () => {
-  // Un fallo de setNotificationChannelAsync ya no es un error: se usa el canal predeterminado.
-  test.each([
-    'getPermissionsAsync',
-    'scheduleNotificationAsync',
-  ])('un fallo de %s no vuelve a guardar ni rechaza el registro', async (metodo) => {
-    const error = new Error('Notificaciones no disponibles');
-    Notifications[metodo].mockRejectedValue(error);
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const guardar = jest.fn().mockResolvedValue({ status: 201 });
-
-    await expect(guardarPedidoConNotificacion(guardar)).resolves.toEqual({
-      respuesta: { status: 201 },
-      notificacion: 'error',
-    });
-    expect(guardar).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.any(String), error);
-  });
+test('si falta menos de una hora solo programa la entrega y no un aviso por registrar', () => {
+  expect(planificarEntregas([pedido({ fechaEntrega: new Date(ahora + 1800000).toISOString() })], ahora).map((p) => p.minutos)).toEqual([0]);
 });
-
-describe('aviso de prueba', () => {
-  const aviso = { titulo: 'Aviso de prueba', cuerpo: 'Hola' };
-
-  test('muestra el título y el cuerpo por el canal de pedidos', async () => {
-    await expect(mostrarAviso(aviso)).resolves.toBe('enviada');
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
-      content: { title: 'Aviso de prueba', body: 'Hola', sound: 'default' },
-      trigger: { channelId: 'pedidos' },
-    });
-  });
-
-  test('sin permiso no muestra nada', async () => {
-    Notifications.getPermissionsAsync.mockResolvedValue({ status: 'denied' });
-    Notifications.requestPermissionsAsync.mockResolvedValue({ status: 'denied' });
-    await expect(mostrarAviso(aviso)).resolves.toBe('sin-permiso');
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
-
-  test('en web no toca las notificaciones', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-    await expect(mostrarAviso(aviso)).resolves.toBe('no-disponible');
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
-  });
+test('limita la cola nativa a las 30 entregas más cercanas', () => {
+  const pedidos = Array.from({ length: 100 }, (_, id) => pedido({ id }));
+  expect(planificarEntregas(pedidos, ahora)).toHaveLength(60);
+});
+test('crea avisos con fecha futura, canal y enlace al pedido', async () => {
+  await expect(sincronizarRecordatorios([pedido()])).resolves.toMatchObject({ cantidad: 2 });
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+    content: expect.objectContaining({ data: { pedidoId: 1, tipo: 'entrega' } }),
+    trigger: { type: 'date', date: new Date('2027-01-10T14:00:00-05:00'), channelId: 'pedidos' },
+  }));
+});
+test('reconciliar no duplica recordatorios existentes', async () => {
+  Notifications.getAllScheduledNotificationsAsync.mockResolvedValue(planificarEntregas([pedido()], ahora));
+  await sincronizarRecordatorios([pedido()]);
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+});
+test('cancela avisos obsoletos al reprogramar o cerrar y respeta otras notificaciones', async () => {
+  Notifications.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: 'entrega:vieja' }, { identifier: 'otra' }]);
+  await sincronizarRecordatorios([pedido({ estado: 'entregado' })]);
+  expect(Notifications.cancelScheduledNotificationAsync.mock.calls).toEqual([['entrega:vieja']]);
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+});
+test('retira avisos ya mostrados cuando el pedido deja de estar activo', async () => {
+  Notifications.getPresentedNotificationsAsync.mockResolvedValue([{ request: { identifier: 'mostrada', content: { data: { tipo: 'entrega', pedidoId: 1 } } } }]);
+  await sincronizarRecordatorios([]);
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('mostrada');
+});
+test('sin permiso cancela lo programado sin pedir permiso repetidamente', async () => {
+  Notifications.getPermissionsAsync.mockResolvedValue({ status: 'denied' });
+  Notifications.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: 'entrega:vieja' }]);
+  await sincronizarRecordatorios([pedido()]);
+  expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('entrega:vieja');
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+});
+test('al pausar o cerrar sesión cancela todos los avisos propios', async () => {
+  Notifications.getAllScheduledNotificationsAsync.mockResolvedValue(planificarEntregas([pedido()], ahora));
+  await cancelarRecordatorios();
+  expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(2);
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+});
+test('web conserva el panel sin tocar APIs nativas', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  expect(await sincronizarRecordatorios([pedido()])).toEqual({ cantidad: 0, permiso: null });
+  expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+});
+test('iOS programa la fecha sin canal Android', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  await sincronizarRecordatorios([pedido()]);
+  expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
+  expect(Notifications.scheduleNotificationAsync.mock.calls[0][0].trigger).toEqual({ type: 'date', date: new Date('2027-01-10T14:00:00-05:00') });
 });

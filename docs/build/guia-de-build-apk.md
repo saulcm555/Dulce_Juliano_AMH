@@ -19,3 +19,5 @@ El perfil `preview` de eas.json pide distribución interna, APK y el entorno EAS
 - [ ] Completa dispositivo, fecha, responsable y resultado en el [registro](../pruebas/plan-de-pruebas-manuales.md).
 
 [Instalación de APK con Expo](https://docs.expo.dev/build-reference/apk/)
+
+La integración conserva `preview` con HTTPS y Firebase del entorno. Para la prueba en la red local del equipo puede usarse `preview-local` (hereda preview y habilita HTTP únicamente en ese perfil); la dirección de la API se ajusta a la IP del equipo antes de compilar. Las skills personales permanecen fuera de Git y de EAS.

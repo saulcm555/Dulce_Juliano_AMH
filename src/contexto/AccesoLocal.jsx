@@ -4,10 +4,11 @@ import { limpiarCache as limpiarConsultas, retirarSesionAntigua } from '../servi
 import { limpiarFotosDescargadas } from '../servicios/fotosPedido';
 import { autenticar, consultarPerfil } from '../servicios/autenticacion';
 import { eliminarToken, guardarToken, obtenerToken } from '../servicios/tokenSesion';
-import { configurarPresentacionNotificaciones } from '../servicios/notificaciones';
+import { configurarPresentacionNotificaciones, cancelarRecordatorios } from '../servicios/notificaciones';
 
 /** Borra lo que el teléfono guardó del negocio: consultas sin conexión y fotos descargadas. */
 async function limpiarCache() {
+  await cancelarRecordatorios();
   await limpiarConsultas();
   limpiarFotosDescargadas();
 }

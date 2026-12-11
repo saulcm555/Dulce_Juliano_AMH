@@ -67,3 +67,11 @@ backend/
 *.keystore
 .env.*
 !.env.example
+
+# Archivos de trabajo y skills personales fuera de la compilación.
+/.agents/
+/docs/
+/__tests__/
+/output/
+/tmp/
+*.apk

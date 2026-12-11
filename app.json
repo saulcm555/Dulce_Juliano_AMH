@@ -1,22 +1,22 @@
 {
   "expo": {
-    "name": "dulce_juliano",
+    "name": "Dulce Juliano",
     "slug": "dulce-juliano-notificaciones",
     "scheme": "dulcejuliano",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-distribucion.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 1,
+      "versionCode": 2,
       "package": "ec.dulcejuliano.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#FDF8F5",
+        "foregroundImage": "./assets/icon-distribucion.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -54,7 +54,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Dulce Juliano necesita la cámara para fotografiar la referencia de un pastel o un comprobante de pago.",
+          "cameraPermission": "Dulce Juliano necesita la c\u00c3\u00a1mara para fotografiar la referencia de un pastel o un comprobante de pago.",
           "photosPermission": "Dulce Juliano permite seleccionar una referencia de pastel o un comprobante de pago de tus fotos.",
           "microphonePermission": false
         }

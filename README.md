@@ -1,5 +1,7 @@
 # Dulce Juliano
 
+Alcance actual: organizador de uso individual, con una cuenta principal y recordatorios locales de entregas. Los clientes son contactos del negocio, sin acceso a la app. Consulta el [funcionamiento y la validación de los avisos](docs/recordatorios-entregas.md).
+
 Esta rama integra el backend de autenticación y el login móvil sobre `Stalin/Publicaciones-api`. No requiere instalar un servidor de base de datos: SQLite se crea como archivo local. Requisito: **Node.js 22.14 o superior** y npm. Node 22 puede mostrar un aviso experimental de su módulo SQLite.
 
 ## Arranque rápido

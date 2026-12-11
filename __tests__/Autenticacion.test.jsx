@@ -10,7 +10,7 @@ import { eliminarToken, guardarToken, obtenerToken } from '../src/servicios/toke
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn(), guardarToken: jest.fn(), eliminarToken: jest.fn() }));
-jest.mock('../src/servicios/notificaciones', () => ({ configurarPresentacionNotificaciones: jest.fn() }));
+jest.mock('../src/servicios/notificaciones', () => ({ configurarPresentacionNotificaciones: jest.fn(), cancelarRecordatorios: jest.fn().mockResolvedValue({ cantidad: 0 }) }));
 
 const perfil = { id: 1, nombre: 'Integrante de prueba', correo: 'integrante@example.test' };
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -142,7 +142,7 @@ test('mantiene la contraseña enmascarada e impide envíos repetidos', async () 
   const vista = await render(<LoginScreens onLogin={onLogin} />);
   const clave = vista.getByLabelText('Contraseña');
   expect(clave.props.secureTextEntry).toBe(true);
-  await fireEvent.changeText(vista.getByLabelText('Correo del integrante'), perfil.correo);
+  await fireEvent.changeText(vista.getByLabelText('Tu correo'), perfil.correo);
   await fireEvent.changeText(clave, 'clave');
   await fireEvent.press(vista.getByRole('button', { name: 'Entrar a mi negocio' }));
   await fireEvent.press(vista.getByRole('button', { name: 'Ingresando…' }));

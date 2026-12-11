@@ -37,3 +37,7 @@ No cambiar el orden, los nombres ni las rutas sin acordarlo.
 
 El bloque vino de **Hoy** con la hora de la próxima entrega. Es lo más fuerte de la app; el resto se
 mantiene tranquilo para que se note. Los pedidos se leen como una agenda: hora a la izquierda, separados por día.
+
+## Bandeja de notificaciones
+
+La bandeja sigue `src/tema.js` (Abril Fatface y Manrope) y usa `Pestanas` para filtrar. Conserva búsqueda, páginas de 15 avisos, lectura, deslizamiento para borrar y borrado global con Deshacer. Los pedidos no se borran al quitar avisos. Los permisos y el cierre de sesión quedan en Opciones; no se muestran tokens ni controles de prueba. El área segura superior la conserva App.js, sin duplicarla en la bandeja.

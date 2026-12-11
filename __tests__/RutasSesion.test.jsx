@@ -11,7 +11,9 @@ import { eliminarToken, guardarToken, obtenerToken } from '../src/servicios/toke
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn(), guardarToken: jest.fn(), eliminarToken: jest.fn() }));
-jest.mock('../src/servicios/notificaciones', () => ({ configurarPresentacionNotificaciones: jest.fn() }));
+jest.mock('../src/servicios/notificaciones', () => ({ configurarPresentacionNotificaciones: jest.fn(), cancelarRecordatorios: jest.fn().mockResolvedValue({ cantidad: 0 }) }));
+
+jest.mock('../src/contexto/RecordatoriosContext', () => ({ RecordatoriosProvider: ({ children }) => children }));
 
 const perfil = { id: 1, nombre: 'Integrante de prueba', correo: 'integrante@example.test' };
 let token;
@@ -45,9 +47,9 @@ test('un enlace directo privado pide login y entra a Hoy después de validar el 
     .mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: 'token-prueba' }) })
     .mockResolvedValueOnce({ ok: true, json: async () => perfil });
   await renderRouter(routes, { initialUrl: '/publicaciones' });
-  await screen.findByLabelText('Correo del integrante');
+  await screen.findByLabelText('Tu correo');
   expect(screen).toHavePathname('/login');
-  await fireEvent.changeText(screen.getByLabelText('Correo del integrante'), perfil.correo);
+  await fireEvent.changeText(screen.getByLabelText('Tu correo'), perfil.correo);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'clave');
   await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
   await screen.findByText('Buen día, Integrante de prueba');
@@ -56,7 +58,7 @@ test('un enlace directo privado pide login y entra a Hoy después de validar el 
 
 test('el detalle de un pedido también exige sesión', async () => {
   await renderRouter(routes, { initialUrl: '/pedido/1' });
-  await screen.findByLabelText('Correo del integrante');
+  await screen.findByLabelText('Tu correo');
   expect(screen).toHavePathname('/login');
   expect(screen.queryByText('Detalle del pedido')).toBeNull();
 });
@@ -79,7 +81,7 @@ test('logout desde una ruta privada elimina el historial privado y Atrás no lo 
   await testRouter.push('/publicaciones');
   expect(screen).toHavePathname('/publicaciones');
   await fireEvent.press(screen.getByRole('button', { name: 'Cerrar desde guía' }));
-  await screen.findByLabelText('Correo del integrante');
+  await screen.findByLabelText('Tu correo');
   await waitFor(() => expect(screen).toHavePathname('/login'));
   expect(token).toBeNull();
   expect(testRouter.canGoBack()).toBe(false);

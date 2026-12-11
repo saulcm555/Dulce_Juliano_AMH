@@ -103,7 +103,6 @@ function Contenido({ pedido, token }) {
         {e.relleno ? <Text style={styles.cuerpo}>Relleno: {e.relleno}</Text> : null}
         <Text style={styles.cuerpo}>{e.diseno}</Text>
         {pedido.notas ? <Text style={styles.cuerpo}>Notas: {pedido.notas}</Text> : null}
-        <Text style={styles.suave}>Registró {pedido.registradoPor.nombre}</Text>
       </Seccion>
 
       <Pagos pedido={pedido} />

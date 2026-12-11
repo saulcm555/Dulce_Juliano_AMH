@@ -7,7 +7,6 @@ import { Alert, Platform } from 'react-native';
 import NuevoPedidoModal, { mensajeGuardado } from '../src/components/NuevoPedidoModal';
 import RegistroPedido from '../src/components/RegistroPedido';
 import { NegocioProvider } from '../src/contexto/NegocioContext';
-import NotificacionesPush from '../src/screens/NotificacionesPush';
 import { ErrorApi } from '../src/servicios/api';
 import { crearCliente, listarClientes } from '../src/servicios/clientes';
 import { crearPedido, subirImagen } from '../src/servicios/pedidos';
@@ -343,14 +342,14 @@ describe('guardado', () => {
     await act(async () => { confirmar({ status: 201 }); });
 
     expect(screen.getByRole('button', { name: 'Pedido guardado' })).toBeDisabled();
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
     expect(guardar).toHaveBeenCalledTimes(1);
     const botones = Alert.alert.mock.calls.at(-1)[2];
     await act(() => botones[0].onPress());
     expect(cerrar).toHaveBeenCalledTimes(1);
   });
 
-  test('informa por separado el fallo de notificación después de guardar', async () => {
+  test('guardar no depende del servicio de notificaciones', async () => {
     Notifications.scheduleNotificationAsync.mockRejectedValue(new Error('Sin servicio'));
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     const guardar = jest.fn().mockResolvedValue({ status: 201 });
@@ -361,7 +360,7 @@ describe('guardado', () => {
 
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Pedido guardado',
-      expect.stringContaining('No se pudo mostrar la notificación local'),
+      expect.stringContaining('se guardó correctamente'),
       expect.any(Array),
       { cancelable: false }
     );
@@ -397,7 +396,7 @@ describe('guardado real', () => {
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Pedido guardado', expect.stringContaining('El pedido DJ-1009 se guardó correctamente.'), expect.any(Array), { cancelable: false }
     );
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
   test('un teléfono repetido se marca en el campo y no crea el pedido', async () => {
@@ -463,63 +462,5 @@ describe('selector de fecha en web', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
     expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ pedido: pedidoEsperado }), expect.anything());
-  });
-});
-
-describe('notificaciones push', () => {
-  test('el botón de Saul sigue generando el token con el canal compartido', async () => {
-    const vista = await render(<NotificacionesPush />);
-
-    await fireEvent.press(vista.getByText('Generar token'));
-
-    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
-    expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: 'proyecto-prueba' });
-    expect(vista.getByText('ExponentPushToken[prueba]')).toBeTruthy();
-    expect(vista.getByText('Token generado correctamente.')).toBeTruthy();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  });
-
-  test('en Expo Go para Android explica que se necesita el APK, sin tocar las notificaciones', async () => {
-    isRunningInExpoGo.mockReturnValue(true);
-    const errorConsola = jest.spyOn(console, 'error').mockImplementation(() => {});
-    const vista = await render(<NotificacionesPush />);
-
-    await fireEvent.press(vista.getByText('Generar token'));
-
-    expect(vista.getByText(/Expo Go no permite generar el token en Android/)).toBeTruthy();
-    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
-    expect(errorConsola).not.toHaveBeenCalled();
-  });
-
-  test('el botón de notificación local envía un aviso y dice cómo terminó', async () => {
-    const vista = await render(<NotificacionesPush />);
-
-    await fireEvent.press(vista.getByRole('button', { name: 'Enviar notificación local' }));
-
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    expect(await vista.findByText(/Aviso enviado/)).toBeTruthy();
-  });
-
-  test('si el aviso local falla, lo dice y permite reintentar', async () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-    Notifications.scheduleNotificationAsync.mockRejectedValue(new Error('sin servicio'));
-    const vista = await render(<NotificacionesPush />);
-
-    await fireEvent.press(vista.getByRole('button', { name: 'Enviar notificación local' }));
-
-    expect(await vista.findByText(/No se pudo mostrar el aviso/)).toBeTruthy();
-    expect(vista.getByRole('button', { name: 'Enviar notificación local' })).toBeEnabled();
-  });
-
-  test('en web el panel no intenta generar un token nativo', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-    const vista = await render(<NotificacionesPush />);
-
-    await fireEvent.press(vista.getByText('Generar token'));
-
-    expect(vista.getByText('La generación de tokens está disponible en Android y iOS.')).toBeTruthy();
-    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
-    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Integrante de la familia con acceso al sistema (`GET /auth/me`).
+ * Persona propietaria del organizador con acceso al sistema (`GET /auth/me`).
  * @typedef {Object} Usuario
  * @property {number} id
  * @property {string} nombre

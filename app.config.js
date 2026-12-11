@@ -10,6 +10,7 @@ module.exports = ({ config }) => {
   }
   return {
     ...config,
+    plugins: [...(config.plugins ?? []), ['expo-build-properties', { android: { usesCleartextTraffic: process.env.EAS_BUILD_PROFILE === 'preview-local' && process.env.ALLOW_LOCAL_HTTP === '1' } }]],
     android: {
       ...config.android,
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON || config.android.googleServicesFile,

@@ -34,6 +34,12 @@ afterEach(async () => {
 });
 
 describe('autenticación HTTP real con SQLite', () => {
+  it('solo la cuenta principal puede ingresar o usar un token anterior de otra cuenta', async () => {
+    await seedMember(db, { correo: 'segunda@example.test', password: 'otra-clave-valida-123', nombre: 'Otra cuenta' });
+    assert.equal((await login({ correo: 'segunda@example.test', password: 'otra-clave-valida-123' })).status, 401);
+    assert.equal((await profile(`Bearer ${token({ subject: '2' })}`)).status, 401);
+    assert.equal((await login()).status, 200);
+  });
   it('login correcto y el mismo perfil: 200 con token y 401 sin autorización', async () => {
     const response = await login({ ...credentials, correo: '  INTEGRANTE@EXAMPLE.TEST ' });
     assert.equal(response.status, 200);

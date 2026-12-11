@@ -45,11 +45,11 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
             <Text style={styles.lema} accessibilityRole="header" maxFontSizeMultiplier={AMPLIACION_MAXIMA}>
               Cada encargo, en su lugar.
             </Text>
-            <Text style={styles.descripcion}>Accede a los pedidos compartidos con tu familia.</Text>
+            <Text style={styles.descripcion}>Organiza tus pedidos, clientes y entregas en un solo lugar.</Text>
           </View>
 
           <Campo
-            etiqueta="Correo del integrante"
+            etiqueta="Tu correo"
             placeholder="usuario@ejemplo.com"
             valor={correo}
             alCambiar={setCorreo}
@@ -79,7 +79,7 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
           />
 
           <Text style={styles.ayuda}>
-            Si olvidaste tu contraseña, contacta al administrador del negocio. El acceso es para integrantes autorizados.
+            Si olvidaste tu contraseña, contacta al administrador del negocio. Accede a tu organizador personal de pedidos.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

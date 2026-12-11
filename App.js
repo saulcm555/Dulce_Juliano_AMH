@@ -42,7 +42,7 @@ export default function App() {
       <FinanzasScreen alCerrarSesion={cerrarSesion} irAPedidos={() => setPantallaActual('Pedidos')} />
     );
   } else {
-    pantalla = <NotificacionesPush alCerrarSesion={cerrarSesion} />;
+    pantalla = <NotificacionesPush alCerrarSesion={cerrarSesion} alAbrirPedido={abrirPedido} />;
   }
 
   return (

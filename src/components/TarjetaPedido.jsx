@@ -43,7 +43,7 @@ function TarjetaPedido({ pedido, ahora, mostrarDia = true, alPresionar }) {
           <EtiquetaEstado estado={pedido.estado} />
           <Text style={[styles.saldo, pedido.estadoPago === 'pagado' && styles.pagado]}>{textoSaldo(pedido)}</Text>
         </View>
-        <Text style={styles.suave} numberOfLines={1}>{pedido.codigo} · Registró {pedido.registradoPor.nombre}</Text>
+        <Text style={styles.suave} numberOfLines={1}>{pedido.codigo}</Text>
       </View>
     </Pressable>
   );
