@@ -46,7 +46,6 @@ function TarjetaPedido({ pedido, ahora, alPresionar }) {
         </View>
         <Text style={styles.saldo}>{textoSaldo(pedido)}</Text>
       </View>
-      <Text style={styles.registro}>Registró {pedido.registradoPor.nombre}</Text>
     </Pressable>
   );
 }

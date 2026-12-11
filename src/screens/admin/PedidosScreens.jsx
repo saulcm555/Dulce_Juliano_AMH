@@ -47,7 +47,7 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
 
   const encabezado = (
     <View>
-      <Encabezado titulo="Pedidos" subtitulo="Una lista para toda la familia" alCerrarSesion={alCerrarSesion} />
+      <Encabezado titulo="Pedidos" subtitulo="Tus pedidos organizados por entrega" alCerrarSesion={alCerrarSesion} />
 
       <Text style={styles.etiqueta}>Buscar por cliente, producto, sabor o código</Text>
       <InputTexto

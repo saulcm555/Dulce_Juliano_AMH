@@ -35,11 +35,11 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
       <Image source={require('../../assets/logorepo.png')} style={styles.logo} resizeMode="contain" />
       <Text style={styles.titulo}>Dulce Juliano</Text>
       <Text style={styles.lema}>Cada encargo, en su lugar.</Text>
-      <Text style={styles.descripcion}>Accede a los pedidos compartidos con tu familia.</Text>
+      <Text style={styles.descripcion}>Organiza tus pedidos, clientes y entregas en un solo lugar.</Text>
 
-      <Text style={styles.etiqueta}>Correo del integrante</Text>
+      <Text style={styles.etiqueta}>Tu correo</Text>
       <InputTexto placeholder="usuario@ejemplo.com" valor={correo} alCambiar={setCorreo}
-        etiquetaAccesible="Correo del integrante" tipoTeclado="email-address" autocompletar="email" editable={!cargando} />
+        etiquetaAccesible="Tu correo" tipoTeclado="email-address" autocompletar="email" editable={!cargando} />
 
       <Text style={styles.etiqueta}>Contraseña</Text>
       <InputTexto placeholder="Contraseña" valor={clave} alCambiar={setClave} esPassword={true}
@@ -51,7 +51,7 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
 
       <Text style={styles.ayuda}>Si olvidaste tu contraseña, contacta al administrador del negocio.</Text>
 
-      <Text style={styles.aviso}>El acceso es para integrantes autorizados.</Text>
+      <Text style={styles.aviso}>Accede a tu organizador personal de pedidos.</Text>
     </ScrollView>
     </KeyboardAvoidingView>
   );

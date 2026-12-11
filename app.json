@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "dulce_juliano",
+    "name": "Dulce Juliano",
     "slug": "dulce-juliano-notificaciones",
     "scheme": "dulcejuliano",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-distribucion.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -14,12 +14,11 @@
       "package": "ec.dulcejuliano.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/icon-distribucion.png",
+        "backgroundColor": "#FDF8F5"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"

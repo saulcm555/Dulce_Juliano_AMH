@@ -60,7 +60,7 @@ describe('Pedidos', () => {
     expect(screen.getByText('Saldo $15,00')).toBeTruthy();
     expect(screen.getByText('Pagado')).toBeTruthy();
     expect(screen.getByText(/DJ-1001/)).toBeTruthy();
-    expect(screen.getAllByText('Registró Enny')).toHaveLength(2);
+    expect(screen.queryByText('Registró Enny')).toBeNull();
     expect(screen.getByText(/2 pedidos activos/)).toBeTruthy();
     // La API de pedidos no busca por teléfono; el buscador no debe prometerlo.
     expect(screen.getByText('Buscar por cliente, producto, sabor o código')).toBeTruthy();

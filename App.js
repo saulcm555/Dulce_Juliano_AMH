@@ -5,13 +5,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MenuInferior from './src/components/MenuInferior';
 import RegistroPedido from './src/components/RegistroPedido';
 import Titulo from './src/components/Titulo';
-import { SolicitudesProvider } from './src/contexto/SolicitudesContext';
 import { CierreSesionContext, useSesion } from './src/contexto/AccesoLocal';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
 import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
-import SolicitudesScreen from './src/screens/admin/SolicitudesScreen';
 import NotificacionesPush from './src/screens/NotificacionesPush';
 
 export default function App() {
@@ -19,7 +17,7 @@ export default function App() {
   const { usuario } = useSesion();
   const [pantallaActual, setPantallaActual] = useState('Hoy');
   const [registroAbierto, setRegistroAbierto] = useState(false);
-  const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
+  const pantallaNueva = ['Clientes', 'Finanzas', 'Notificaciones'].includes(pantallaActual);
 
   const abrirRegistro = () => setRegistroAbierto(true);
   /** @param {{ id: number }} pedido */
@@ -46,10 +44,8 @@ export default function App() {
     pantalla = (
       <FinanzasScreen alCerrarSesion={cerrarSesion} irAPedidos={() => setPantallaActual('Pedidos')} />
     );
-  } else if (pantallaActual === 'Solicitudes') {
-    pantalla = <SolicitudesScreen alCerrarSesion={cerrarSesion} />;
   } else if (pantallaActual === 'Notificaciones') {
-    pantalla = <NotificacionesPush />;
+    pantalla = <NotificacionesPush alAbrirPedido={abrirPedido} />;
   } else {
     pantalla = (
       <View style={styles.pendiente}>
@@ -60,17 +56,15 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SolicitudesProvider>
-        <View style={[styles.contenedor, pantallaNueva && styles.contenedorCrema]}>
-          <View style={styles.pantalla}>{pantalla}</View>
-          <MenuInferior
-            pantallaActual={pantallaActual}
-            setPantallaActual={setPantallaActual}
-            compacto={pantallaNueva}
-          />
-          {registroAbierto && <RegistroPedido alCerrar={() => setRegistroAbierto(false)} />}
-        </View>
-      </SolicitudesProvider>
+      <View style={[styles.contenedor, pantallaNueva && styles.contenedorCrema]}>
+        <View style={styles.pantalla}>{pantalla}</View>
+        <MenuInferior
+          pantallaActual={pantallaActual}
+          setPantallaActual={setPantallaActual}
+          compacto={pantallaNueva}
+        />
+        {registroAbierto && <RegistroPedido alCerrar={() => setRegistroAbierto(false)} />}
+      </View>
     </SafeAreaProvider>
   );
 }

@@ -5,7 +5,6 @@ import {
   Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { guardarPedidoConNotificacion } from '../servicios/notificaciones';
 import { formatoDinero } from '../utils/formato';
 import {
   armarDatosPedido, ETIQUETAS_METODO, METODOS_PAGO, parsearMonto, TIPOS_PRODUCTO, validarPedido, valoresIniciales,
@@ -154,12 +153,13 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
     setEstadoRegistro('guardando');
 
     try {
-      const { respuesta, notificacion } = await guardarPedidoConNotificacion(
-        () => alGuardar({ ...datos, imagenes }, { alCrearCliente: usarClienteCreado })
-      );
+      const respuesta = await alGuardar({ ...datos, imagenes }, { alCrearCliente: usarClienteCreado });
+      if (!Number.isInteger(respuesta?.status) || respuesta.status < 200 || respuesta.status > 299) {
+        throw new Error('El servidor no confirmó el guardado del pedido.');
+      }
       registro.current = 'guardado';
       setEstadoRegistro('guardado');
-      Alert.alert('Pedido guardado', mensajeGuardado(respuesta, notificacion), [{ text: 'Aceptar', onPress: cerrar }], {
+      Alert.alert('Pedido guardado', mensajeGuardado(respuesta), [{ text: 'Aceptar', onPress: cerrar }], {
         cancelable: false,
       });
     } catch (error) {
@@ -317,7 +317,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
 
               <Seccion titulo="Notas (opcional)">
                 <Campo
-                  etiqueta="Indicaciones para la familia"
+                  etiqueta="Notas del pedido"
                   placeholder="Entregar en la puerta lateral"
                   valor={valores.notas}
                   error={errores.notas}
@@ -403,20 +403,14 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
 const NOMBRES_ADJUNTO = { referencia: 'la referencia del pastel', comprobante: 'el comprobante de pago' };
 
 /**
- * "El pedido DJ-1005 se guardó…", con avisos si faltó una imagen o la notificación.
+ * "El pedido DJ-1005 se guardó…", con avisos si faltó una imagen.
  * @param {RespuestaGuardado} respuesta
- * @param {string} notificacion
  */
-export function mensajeGuardado(respuesta, notificacion) {
+export function mensajeGuardado(respuesta) {
   const codigo = respuesta?.pedido?.codigo;
   let mensaje = codigo ? `El pedido ${codigo} se guardó correctamente.` : 'El nuevo encargo se guardó correctamente.';
   for (const { tipo, mensaje: motivo } of respuesta?.imagenesFallidas ?? []) {
     mensaje += `\n\nNo se pudo subir ${NOMBRES_ADJUNTO[tipo] ?? 'una imagen'}: ${motivo}`;
-  }
-  if (notificacion === 'sin-permiso') {
-    mensaje += '\n\nLas notificaciones están desactivadas en este dispositivo.';
-  } else if (notificacion === 'error') {
-    mensaje += '\n\nNo se pudo mostrar la notificación local.';
   }
   return mensaje;
 }

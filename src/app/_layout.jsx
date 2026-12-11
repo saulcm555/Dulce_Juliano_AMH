@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { AccesoLocal, useSesion } from '../contexto/AccesoLocal';
 import { NegocioProvider } from '../contexto/NegocioContext';
+import { RecordatoriosProvider } from '../contexto/RecordatoriosContext';
 import EstadoSesion from '../components/EstadoSesion';
 
 export const unstable_settings = { initialRouteName: 'index' };
@@ -10,7 +11,7 @@ export default function Layout() {
     <AccesoLocal>
       {/* Aquí y no en App.js: las rutas privadas (Hoy y el detalle de un pedido) comparten las consultas. */}
       <NegocioProvider>
-        <Navegacion />
+        <RecordatoriosProvider><Navegacion /></RecordatoriosProvider>
       </NegocioProvider>
     </AccesoLocal>
   );

@@ -14,7 +14,7 @@ export function firmarToken(integranteId, config) {
  * Deja el perfil en `req.integrante` para registrar quién crea o cobra cada pedido.
  */
 export function requerirAutenticacion({ db, config }) {
-  const buscar = db.prepare('SELECT id, nombre, correo FROM integrantes WHERE id = ?');
+  const buscar = db.prepare('SELECT id, nombre, correo FROM integrantes WHERE id = ? AND id = (SELECT MIN(id) FROM integrantes)');
   return (req, res, next) => {
     const noAutorizado = () => res.status(401).set('WWW-Authenticate', 'Bearer')
       .json({ message: 'Sesión no válida o vencida. Inicia sesión nuevamente.' });

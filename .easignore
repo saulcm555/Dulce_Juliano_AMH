@@ -63,3 +63,12 @@ coverage/
 
 # Incluir la configuracion Android de Firebase en EAS Build.
 !/google-services.json
+
+# Solo el cliente móvil se envía a EAS; excluir datos y secretos del servidor.
+/backend/
+/docs/
+/__tests__/
+/output/
+/tmp/
+*.zip
+*.apk

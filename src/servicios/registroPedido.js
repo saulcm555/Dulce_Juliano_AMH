@@ -9,7 +9,7 @@ import { crearPedido, subirImagen, TIPOS_IMAGEN } from './pedidos';
 
 /**
  * @typedef {Object} ResultadoRegistro
- * @property {201} status - Para `guardarPedidoConNotificacion`, que exige un 2xx.
+ * @property {201} status - Confirmación del registro.
  * @property {PedidoDetalle} pedido
  * @property {{ tipo: TipoImagen, mensaje: string, status: number }[]} imagenesFallidas - El pedido se guardó, pero estas no.
  */

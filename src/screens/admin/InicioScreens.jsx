@@ -36,7 +36,7 @@ export default function InicioScreens({ nombre, irAPedidos, alRegistrarPedido, a
 
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" alCerrarSesion={alCerrarSesion} />
+      <Encabezado titulo="Dulce Juliano" subtitulo="Tu organizador de repostería" alCerrarSesion={alCerrarSesion} />
       <Titulo texto={`Buen día, ${nombre}`} subtitulo="Tu espacio de trabajo" />
 
       <View style={styles.resumen}>

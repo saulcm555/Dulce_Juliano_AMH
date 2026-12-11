@@ -95,7 +95,6 @@ function Contenido({ pedido, token }) {
         {e.relleno ? <Text style={styles.detalle}>Relleno: {e.relleno}</Text> : null}
         <Text style={styles.detalle}>{e.diseno}</Text>
         {pedido.notas ? <Text style={styles.detalle}>Notas: {pedido.notas}</Text> : null}
-        <Text style={styles.pequeno}>Registró {pedido.registradoPor.nombre}</Text>
       </Tarjeta>
 
       <Tarjeta titulo="Dinero">
