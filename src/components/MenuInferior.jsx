@@ -8,7 +8,7 @@ const OPCIONES = /** @type {const} */ ([
   { nombre: 'Pedidos', icono: 'clipboard-outline', iconoActivo: 'clipboard' },
   { nombre: 'Clientes', icono: 'people-outline', iconoActivo: 'people' },
   { nombre: 'Finanzas', icono: 'bar-chart-outline', iconoActivo: 'bar-chart' },
-  { nombre: 'Notificaciones', icono: 'notifications-outline', iconoActivo: 'notifications' },
+  { nombre: 'Ajustes', icono: 'settings-outline', iconoActivo: 'settings' },
 ]);
 
 /** @param {{ pantallaActual: string, setPantallaActual: (pantalla: string) => void }} props */

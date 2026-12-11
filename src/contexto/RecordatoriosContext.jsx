@@ -64,8 +64,8 @@ function RecordatoriosActivos({ children, usuarioId }) {
     let vigente = true;
     sincronizarRecordatorios(consulta.datos, habilitados, borradas).then((resultado) => {
       if (vigente) { setDispositivo(resultado); setError(''); }
-    }).catch(() => {
-      if (vigente) setError('No pudimos actualizar los avisos del dispositivo. Pulsa Actualizar para reintentar.');
+    }).catch((error) => {
+      if (vigente) setError(error instanceof Error ? error.message : 'No se pudieron actualizar los avisos. Reintenta desde Ajustes.');
     });
     return () => { vigente = false; };
   }, [consulta.datos, habilitados, revision, borradas]);

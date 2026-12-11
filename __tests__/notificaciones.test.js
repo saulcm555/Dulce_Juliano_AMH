@@ -21,6 +21,7 @@ beforeEach(() => {
   Notifications.getAllScheduledNotificationsAsync.mockResolvedValue([]);
   Notifications.getPresentedNotificationsAsync.mockResolvedValue([]);
   Notifications.scheduleNotificationAsync.mockResolvedValue('id');
+  Notifications.dismissNotificationAsync.mockResolvedValue();
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -86,4 +87,16 @@ test('iOS programa la fecha sin canal Android', async () => {
   await sincronizarRecordatorios([pedido()]);
   expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
   expect(Notifications.scheduleNotificationAsync.mock.calls[0][0].trigger).toEqual({ type: 'date', date: new Date('2027-01-10T14:00:00-05:00') });
+});
+
+test('Android programa por el canal predeterminado si Expo Go rechaza crear el canal', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  Notifications.setNotificationChannelAsync.mockRejectedValueOnce(new Error('Canal no disponible'));
+  await expect(sincronizarRecordatorios([pedido()])).resolves.toMatchObject({ cantidad: 2 });
+  expect(Notifications.scheduleNotificationAsync.mock.calls[0][0].trigger).toEqual({ type: 'date', date: new Date('2027-01-10T14:00:00-05:00') });
+});
+
+test('un error al leer avisos presentados no invalida los recordatorios programados', async () => {
+  Notifications.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('No disponible'));
+  await expect(sincronizarRecordatorios([pedido()])).resolves.toMatchObject({ cantidad: 2 });
 });

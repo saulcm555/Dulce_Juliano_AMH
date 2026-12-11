@@ -1,13 +1,13 @@
 import { colores, contenidoPantalla, espacio, radio, tipografia, ALTO_TACTIL } from '../tema';
-import { BottomSheet, Host } from '@expo/ui';
+import { BottomSheet, Host, Column, Button as BotonNativo, Text as TextoNativo } from '@expo/ui';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { ActivityIndicator, FlatList, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCallback, useMemo, useState } from 'react';
 import Pestanas from '../components/Pestanas';
 import FilaNotificacion from '../components/FilaNotificacion';
 import { useRecordatorios } from '../contexto/RecordatoriosContext';
-import { configurarCanalAndroid, solicitarPermisos } from '../servicios/notificaciones';
 import { filtrarAvisos } from '../utils/bandejaNotificaciones';
 
 const POR_PAGINA = 15;
@@ -18,15 +18,14 @@ export default function NotificacionesPush({ alAbrirPedido, alCerrarSesion = und
 }
 
 export function BandejaNotificaciones({ recordatorios, alAbrirPedido, alCerrarSesion = undefined }) {
-  const { consulta, bandeja, ahora, habilitados, cambiarHabilitados, dispositivo, error, refrescar } = recordatorios;
+  const insets = useSafeAreaInsets();
+  const { consulta, bandeja, ahora, refrescar } = recordatorios;
   const { avisos, marcarLeidas, borrar, restaurar } = bandeja;
   const [filtro, setFiltro] = useState('Todas');
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(0);
   const [opciones, setOpciones] = useState(false);
   const [deshechos, setDeshechos] = useState([]);
-  const [ocupado, setOcupado] = useState(false);
-  const [errorPermiso, setErrorPermiso] = useState('');
   const sinLeer = avisos.filter((aviso) => !aviso.leida).length;
   const filtradas = useMemo(() => filtrarAvisos(avisos, filtro, busqueda, ahora), [avisos, filtro, busqueda, ahora]);
   const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
@@ -39,28 +38,15 @@ export function BandejaNotificaciones({ recordatorios, alAbrirPedido, alCerrarSe
     alAbrirPedido({ id: aviso.pedidoId });
   }, [marcarLeidas, alAbrirPedido]);
   const borrarTodo = () => { setDeshechos(avisos); borrar(avisos.map((aviso) => aviso.id)); };
-  const gestionarPermisos = async () => {
-    setOcupado(true);
-    setErrorPermiso('');
-    try {
-      if (dispositivo.permiso?.granted || dispositivo.permiso?.canAskAgain === false) await Linking.openSettings();
-      else { await configurarCanalAndroid(); await solicitarPermisos(); }
-      refrescar();
-    } catch { setErrorPermiso('No se pudo abrir la configuración. Reintenta.'); }
-    finally { setOcupado(false); }
-  };
   const cargando = bandeja.cargando || consulta.estado === 'cargando';
-  const fallo = bandeja.error || error || consulta.error;
+  const fallo = bandeja.error || consulta.error;
   return (
     <GestureHandlerRootView style={styles.pantalla}>
-      <View style={styles.cuerpo}>
+      <View style={[styles.cuerpo, { paddingBottom: insets.bottom }]}>
         <View style={styles.cabecera}>
           <View style={styles.titulos}><Text accessibilityRole="header" style={styles.titulo}>Notificaciones</Text>
             {sinLeer > 0 && <Text style={styles.contador}>{sinLeer} sin leer</Text>}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Borrar todas las notificaciones" disabled={!avisos.length} onPress={borrarTodo} style={styles.iconoBoton}>
-            <Ionicons name="trash-outline" size={22} color={avisos.length ? colores.acento : colores.bordeCampo} />
-          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Opciones de notificaciones" onPress={() => setOpciones(true)} style={styles.iconoBoton}>
             <Ionicons name="ellipsis-horizontal" size={24} color={colores.texto} />
           </Pressable>
@@ -88,18 +74,15 @@ export function BandejaNotificaciones({ recordatorios, alAbrirPedido, alCerrarSe
           <Pressable accessibilityRole="button" accessibilityLabel="Cerrar aviso de borrado" onPress={() => setDeshechos([])} style={styles.iconoBoton}><Ionicons name="close" size={18} color={colores.sobreAcento} /></Pressable>
         </View>}
       </View>
-      {opciones && <Host style={styles.host}><BottomSheet isPresented onDismiss={() => setOpciones(false)} containerColor={colores.fondo}>
-        <View style={styles.opciones}>
-          <Text accessibilityRole="header" style={styles.opcionesTitulo}>Opciones</Text>
-          <Pressable disabled={!sinLeer} accessibilityRole="button" onPress={() => { marcarLeidas(avisos.map((aviso) => aviso.id)); setOpciones(false); }} style={styles.opcion}><Ionicons name="checkmark-done-outline" size={22} color={colores.acento} /><Text style={styles.textoOpcion}>Marcar todas como leídas</Text></Pressable>
-          {Platform.OS !== 'web' && <>
-            <Pressable accessibilityRole="button" disabled={ocupado} onPress={async () => { await cambiarHabilitados(!habilitados); }} style={styles.opcion}><Ionicons name={habilitados ? 'notifications-off-outline' : 'notifications-outline'} size={22} color={colores.acento} /><Text style={styles.textoOpcion}>{habilitados ? 'Pausar recordatorios' : 'Reanudar recordatorios'}</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={ocupado} onPress={gestionarPermisos} style={styles.opcion}><Ionicons name="settings-outline" size={22} color={colores.acento} /><Text style={styles.textoOpcion}>Ajustes del dispositivo</Text></Pressable>
-          </>}
-          {alCerrarSesion && <Pressable accessibilityRole="button" onPress={() => { setOpciones(false); void alCerrarSesion(); }} style={styles.opcion}><Ionicons name="log-out-outline" size={22} color={colores.textoSuave} /><Text style={styles.textoOpcion}>Cerrar sesión</Text></Pressable>}
-          {!!errorPermiso && <Text accessibilityRole="alert" style={styles.error}>{errorPermiso}</Text>}
-          <Pressable accessibilityRole="button" onPress={() => setOpciones(false)} style={styles.opcion}><Text style={styles.enlace}>Cerrar</Text></Pressable>
-        </View>
+      {opciones && <Host style={styles.host} seedColor={colores.acento} colorScheme="light"><BottomSheet isPresented onDismiss={() => setOpciones(false)} containerColor={colores.fondo}>
+        <Column spacing={espacio.m} style={{ padding: espacio.l, paddingBottom: espacio.xl, width: '100%' }}>
+          <TextoNativo textStyle={{ ...tipografia.seccion, color: colores.texto }}>Opciones</TextoNativo>
+          <BotonNativo variant="text" disabled={!sinLeer} label="Marcar todas como leídas" style={{ height: ALTO_TACTIL, width: '100%' }} onPress={() => { marcarLeidas(avisos.map((aviso) => aviso.id)); setOpciones(false); }}><TextoNativo textStyle={{ ...tipografia.cuerpo, color: colores.acento }}>Marcar todas como leídas</TextoNativo></BotonNativo>
+          <BotonNativo variant="text" disabled={!avisos.length} label="Vaciar todas las notificaciones" style={{ height: ALTO_TACTIL, width: '100%' }} onPress={() => { borrarTodo(); setOpciones(false); }}><TextoNativo textStyle={{ ...tipografia.cuerpo, color: colores.acento }}>Vaciar todas las notificaciones</TextoNativo></BotonNativo>
+          <Column style={{ paddingTop: espacio.l, width: '100%' }}>
+            <BotonNativo variant="outlined" label="Cerrar" style={{ height: ALTO_TACTIL, width: '100%' }} onPress={() => setOpciones(false)}><TextoNativo textStyle={{ ...tipografia.cuerpoFuerte, color: colores.textoSuave }}>Cerrar</TextoNativo></BotonNativo>
+          </Column>
+        </Column>
       </BottomSheet></Host>}
     </GestureHandlerRootView>
   );

@@ -9,7 +9,7 @@ import ClientesScreen from './src/screens/admin/ClientesScreen';
 import FinanzasScreen from './src/screens/admin/FinanzasScreen';
 import InicioScreens from './src/screens/admin/InicioScreens';
 import PedidosScreens from './src/screens/admin/PedidosScreens';
-import NotificacionesPush from './src/screens/NotificacionesPush';
+import AjustesScreen from './src/screens/AjustesScreen';
 import { colores } from './src/tema';
 
 export default function App() {
@@ -42,7 +42,7 @@ export default function App() {
       <FinanzasScreen alCerrarSesion={cerrarSesion} irAPedidos={() => setPantallaActual('Pedidos')} />
     );
   } else {
-    pantalla = <NotificacionesPush alCerrarSesion={cerrarSesion} alAbrirPedido={abrirPedido} />;
+    pantalla = <AjustesScreen />;
   }
 
   return (

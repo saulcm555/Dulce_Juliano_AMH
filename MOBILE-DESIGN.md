@@ -14,7 +14,7 @@ desde la cocina. Lo primero que se necesita saber es **qué se entrega, cuándo,
 
 ## Navegación
 
-Cinco pestañas: Hoy, Pedidos, Clientes, Finanzas y Notificaciones. Sobre ellas se abren el detalle
+Cinco pestañas: Hoy, Pedidos, Clientes, Finanzas y Ajustes. La campana del encabezado abre Notificaciones (`/notificaciones`); Ajustes queda junto a Finanzas, donde se centralizan cuenta, permisos, recordatorios y cierre de sesión. Sobre ellas se abren el detalle
 de un pedido (`/pedido/[id]`), los feriados (`/publicaciones`) y el formulario de nuevo pedido (modal).
 No cambiar el orden, los nombres ni las rutas sin acordarlo.
 
@@ -40,4 +40,4 @@ mantiene tranquilo para que se note. Los pedidos se leen como una agenda: hora a
 
 ## Bandeja de notificaciones
 
-La bandeja sigue `src/tema.js` (Abril Fatface y Manrope) y usa `Pestanas` para filtrar. Conserva búsqueda, páginas de 15 avisos, lectura, deslizamiento para borrar y borrado global con Deshacer. Los pedidos no se borran al quitar avisos. Los permisos y el cierre de sesión quedan en Opciones; no se muestran tokens ni controles de prueba. El área segura superior la conserva App.js, sin duplicarla en la bandeja.
+La bandeja sigue `src/tema.js` (Abril Fatface y Manrope) y usa `Pestanas` para filtrar. Conserva búsqueda, páginas de 15 avisos, lectura, deslizamiento para borrar y borrado global con Deshacer. Los pedidos no se borran al quitar avisos. Opciones contiene solo acciones de la bandeja: marcar todas como leídas y vaciar todas con Deshacer; los permisos y el cierre de sesión están en Ajustes; no se muestran tokens ni controles de prueba. El área segura superior la conserva App.js, sin duplicarla en la bandeja.

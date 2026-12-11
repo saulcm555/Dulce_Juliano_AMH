@@ -42,6 +42,11 @@ export async function solicitarPermisos() {
   return status === 'granted';
 }
 
+export async function activarAvisosDispositivo() {
+  await prepararCanalPedidos();
+  return solicitarPermisos();
+}
+
 // Serializa reconciliaciones y cierre de sesión para no dejar avisos huérfanos.
 /** @type {Promise<unknown>} */
 let cola = Promise.resolve();
@@ -59,13 +64,15 @@ export function sincronizarRecordatorios(pedidos, habilitados = true, borradas =
     const permitidos = permiso.granted || permiso.status === 'granted';
     const plan = habilitados && permitidos ? planificarEntregas(pedidos) : [];
     const deseados = new Set(plan.map((aviso) => aviso.identifier));
-    const existentes = await Notifications.getAllScheduledNotificationsAsync();
+    const existentes = await Notifications.getAllScheduledNotificationsAsync().catch(() => {
+      throw new Error('No se pudo consultar los recordatorios del teléfono. Actualiza Expo Go o instala la APK actualizada.');
+    });
     for (const aviso of existentes) {
       if (aviso.identifier.startsWith(PREFIJO_ENTREGA) && !deseados.has(aviso.identifier)) {
         await Notifications.cancelScheduledNotificationAsync(aviso.identifier);
       }
     }
-    if (plan.length) await configurarCanalAndroid();
+    const canal = plan.length ? await prepararCanalPedidos() : null;
     const actuales = new Set(existentes.map((aviso) => aviso.identifier));
     for (const aviso of plan) {
       if (actuales.has(aviso.identifier)) continue;
@@ -80,16 +87,18 @@ export function sincronizarRecordatorios(pedidos, habilitados = true, borradas =
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: new Date(aviso.fecha),
-          ...(Platform.OS === 'android' ? { channelId: CANAL_PEDIDOS } : {}),
+          ...(canal ? { channelId: canal } : {}),
         },
+      }).catch(() => {
+        throw new Error('El teléfono no pudo programar el recordatorio. Revisa los permisos en Ajustes.');
       });
     }
     // Quita del centro del sistema los avisos de pedidos que ya se cerraron.
     const activos = new Set(pedidos.filter((p) => !['entregado', 'cancelado'].includes(p.estado)).map((p) => p.id));
-    const mostradas = await Notifications.getPresentedNotificationsAsync();
+    const mostradas = await Notifications.getPresentedNotificationsAsync().catch(() => []);
     for (const aviso of mostradas) {
       if (aviso.request.content.data?.tipo === 'entrega' && (!activos.has(aviso.request.content.data.pedidoId) || borradas[aviso.request.identifier])) {
-        await Notifications.dismissNotificationAsync(aviso.request.identifier);
+        await Notifications.dismissNotificationAsync(aviso.request.identifier).catch(() => {});
       }
     }
     return { cantidad: plan.length, permiso };
@@ -104,9 +113,9 @@ export function cancelarRecordatorios() {
         await Notifications.cancelScheduledNotificationAsync(aviso.identifier);
       }
     }
-    for (const aviso of await Notifications.getPresentedNotificationsAsync()) {
+    for (const aviso of await Notifications.getPresentedNotificationsAsync().catch(() => [])) {
       if (aviso.request.content.data?.tipo === 'entrega') {
-        await Notifications.dismissNotificationAsync(aviso.request.identifier);
+        await Notifications.dismissNotificationAsync(aviso.request.identifier).catch(() => {});
       }
     }
   });

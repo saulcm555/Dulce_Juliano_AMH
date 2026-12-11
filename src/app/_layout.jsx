@@ -40,6 +40,8 @@ export function Navegacion() {
     <Stack id="principal" screenOptions={BARRA}>
       <Stack.Protected guard={estado === 'autenticado'}>
         <Stack.Screen name="index" options={{ title: 'Hoy', headerShown: false }} />
+        <Stack.Screen name="notificaciones" options={{ title: 'Notificaciones', headerBackTitle: 'Volver' }} />
+        <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
         <Stack.Screen name="publicaciones" options={{ title: 'Feriados de Ecuador' }} />
         <Stack.Screen name="pedido/[id]" options={{ title: 'Pedido' }} />
       </Stack.Protected>

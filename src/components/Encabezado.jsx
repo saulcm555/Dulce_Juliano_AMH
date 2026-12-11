@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ALTO_TACTIL, AMPLIACION_MAXIMA, colores, espacio, presionado, radio, tipografia } from '../tema';
 
 /**
@@ -7,16 +8,6 @@ import { ALTO_TACTIL, AMPLIACION_MAXIMA, colores, espacio, presionado, radio, ti
  * @param {{ titulo: string, subtitulo?: string, alCerrarSesion?: () => void }} props
  */
 export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
-  const confirmarCierre = () => {
-    if (Platform.OS === 'web') {
-      alCerrarSesion?.();
-      return;
-    }
-    Alert.alert('Cerrar sesión', '¿Quieres salir de tu cuenta en este dispositivo?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Cerrar sesión', style: 'destructive', onPress: alCerrarSesion },
-    ]);
-  };
 
   return (
     <View style={styles.fila}>
@@ -29,12 +20,12 @@ export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
       </View>
       {alCerrarSesion ? (
         <Pressable
-          onPress={confirmarCierre}
+          onPress={() => router.push('/notificaciones')}
           accessibilityRole="button"
-          accessibilityLabel="Cerrar sesión"
+          accessibilityLabel="Abrir notificaciones"
           style={({ pressed }) => [styles.salir, pressed && presionado]}
         >
-          <Ionicons name="log-out-outline" size={24} color={colores.textoSuave} accessible={false} aria-hidden />
+          <Ionicons name="notifications-outline" size={24} color={colores.textoSuave} accessible={false} aria-hidden />
         </Pressable>
       ) : null}
     </View>

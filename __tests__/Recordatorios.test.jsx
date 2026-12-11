@@ -15,7 +15,14 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-notifications', () => ({ AndroidImportance: { MAX: 5 } }));
 jest.mock('@react-native-vector-icons/ionicons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-jest.mock('@expo/ui', () => ({ Host: ({ children }) => children, BottomSheet: ({ children }) => children }));
+jest.mock('@expo/ui', () => {
+  const { View, Text, Pressable } = require('react-native');
+  return {
+    Host: ({ children }) => children, BottomSheet: ({ children }) => children,
+    Column: View, Text,
+    Button: ({ label, onPress, disabled }) => <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}><Text>{label}</Text></Pressable>,
+  };
+});
 jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: ({ children }) => children }));
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { View } = require('react-native');
@@ -63,7 +70,8 @@ test('borrar todo abarca avisos de todas las páginas incluso con filtro activo'
   datos.bandeja.avisos = Array.from({ length: 32 }, (_, id) => ({ ...generarAvisos([crear(id, -1)], ahora)[0], leida: id === 0 }));
   await render(<NotificacionesPush alAbrirPedido={jest.fn()} />);
   await fireEvent.press(screen.getByRole('tab', { name: 'Sin leer' }));
-  await fireEvent.press(screen.getByLabelText('Borrar todas las notificaciones'));
+  await fireEvent.press(screen.getByLabelText('Opciones de notificaciones'));
+  await fireEvent.press(screen.getByText('Vaciar todas las notificaciones'));
   expect(datos.bandeja.borrar).toHaveBeenCalledWith(datos.bandeja.avisos.map((a) => a.id));
   await fireEvent.press(screen.getByText('Deshacer'));
   expect(datos.bandeja.restaurar).toHaveBeenCalledWith(datos.bandeja.avisos);
@@ -112,7 +120,7 @@ test('conserva lectura y borrado después de reiniciar el historial', async () =
   await act(() => result.current.marcarLeidas([primero.id]));
   await act(() => result.current.borrar([segundo.id]));
   await waitFor(async () => expect(JSON.parse(await AsyncStorage.getItem('@dulce_juliano/bandeja/1')).avisos).toHaveLength(1));
-  unmount();
+  await unmount();
   const nueva = await renderHook(() => useBandejaNotificaciones(1, pedidos, ahora, 0));
   await waitFor(() => expect(nueva.result.current.avisos).toHaveLength(1));
   expect(nueva.result.current.avisos[0].leida).toBe(true);
@@ -121,4 +129,14 @@ test('carga todas las páginas de pedidos para reconciliar avisos', async () => 
   listarPedidos.mockResolvedValueOnce({ datos: Array.from({ length: 100 }, (_, i) => crear(i + 1, 2)), paginacion: { total: 101 } });
   listarPedidos.mockResolvedValueOnce({ datos: [crear(101, 5)], paginacion: { total: 101 } });
   expect(await cargarEntregas()).toHaveLength(101);
+});
+
+test('el menú solo ofrece acciones de notificaciones y permite vaciar todas', async () => {
+  await render(<NotificacionesPush alAbrirPedido={jest.fn()} />);
+  await fireEvent.press(screen.getByLabelText('Opciones de notificaciones'));
+  expect(screen.queryByText('Cerrar sesión')).toBeNull();
+  expect(screen.queryByText('Ajustes')).toBeNull();
+  await fireEvent.press(screen.getByText('Vaciar todas las notificaciones'));
+  expect(datos.bandeja.borrar).toHaveBeenCalledWith(datos.bandeja.avisos.map((aviso) => aviso.id));
+  expect(screen.getByText('Deshacer')).toBeTruthy();
 });
