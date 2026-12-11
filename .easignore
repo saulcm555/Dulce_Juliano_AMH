@@ -75,3 +75,6 @@ backend/
 /output/
 /tmp/
 *.apk
+
+# Configuración cliente de Firebase requerida por Android (sin claves de servidor).
+!/google-services.json
