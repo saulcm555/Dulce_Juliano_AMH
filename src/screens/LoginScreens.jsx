@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
-import BotonPrincipal from '../components/BotonPrincipal';
-import InputTexto from '../components/InputTexto';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Boton from '../components/Boton';
+import Campo from '../components/Campo';
+import { AMPLIACION_MAXIMA, colores, contenidoPantalla, espacio, tipografia } from '../tema';
 
 export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
   const [correo, setCorreo] = useState('');
@@ -30,80 +32,96 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView style={{ backgroundColor: '#FDF8F5' }} contentContainerStyle={styles.pantalla} keyboardShouldPersistTaps="handled">
-      <Image source={require('../../assets/logorepo.png')} style={styles.logo} resizeMode="contain" />
-      <Text style={styles.titulo}>Dulce Juliano</Text>
-      <Text style={styles.lema}>Cada encargo, en su lugar.</Text>
-      <Text style={styles.descripcion}>Accede a los pedidos compartidos con tu familia.</Text>
+    <SafeAreaView style={styles.pantalla}>
+      <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+          <Image
+            source={require('../../assets/logorepo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="Dulce Juliano"
+          />
+          <View style={styles.presentacion}>
+            <Text style={styles.lema} accessibilityRole="header" maxFontSizeMultiplier={AMPLIACION_MAXIMA}>
+              Cada encargo, en su lugar.
+            </Text>
+            <Text style={styles.descripcion}>Accede a los pedidos compartidos con tu familia.</Text>
+          </View>
 
-      <Text style={styles.etiqueta}>Correo del integrante</Text>
-      <InputTexto placeholder="usuario@ejemplo.com" valor={correo} alCambiar={setCorreo}
-        etiquetaAccesible="Correo del integrante" tipoTeclado="email-address" autocompletar="email" editable={!cargando} />
+          <Campo
+            etiqueta="Correo del integrante"
+            placeholder="usuario@ejemplo.com"
+            valor={correo}
+            alCambiar={setCorreo}
+            tipoTeclado="email-address"
+            autocompletar="email"
+            editable={!cargando}
+          />
+          <Campo
+            etiqueta="Contraseña"
+            placeholder="Contraseña"
+            valor={clave}
+            alCambiar={setClave}
+            esPassword
+            autocompletar="current-password"
+            editable={!cargando}
+          />
 
-      <Text style={styles.etiqueta}>Contraseña</Text>
-      <InputTexto placeholder="Contraseña" valor={clave} alCambiar={setClave} esPassword={true}
-        etiquetaAccesible="Contraseña" autocompletar="current-password" editable={!cargando} />
+          {error || mensajeSesion ? (
+            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              {error || mensajeSesion}
+            </Text>
+          ) : null}
+          <Boton
+            texto={cargando ? 'Ingresando…' : 'Entrar a mi negocio'}
+            cargando={cargando}
+            alPresionar={() => { void iniciarSesion(); }}
+          />
 
-      {!!(error || mensajeSesion) && <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{error || mensajeSesion}</Text>}
-      {cargando && <ActivityIndicator color="#8E3B4D" accessibilityLabel="Ingresando" style={{ marginBottom: 12 }} />}
-      <BotonPrincipal texto={cargando ? 'Ingresando…' : 'Entrar a mi negocio'} alPresionar={() => { void iniciarSesion(); }} deshabilitado={cargando} />
-
-      <Text style={styles.ayuda}>Si olvidaste tu contraseña, contacta al administrador del negocio.</Text>
-
-      <Text style={styles.aviso}>El acceso es para integrantes autorizados.</Text>
-    </ScrollView>
-    </KeyboardAvoidingView>
+          <Text style={styles.ayuda}>
+            Si olvidaste tu contraseña, contacta al administrador del negocio. El acceso es para integrantes autorizados.
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   pantalla: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+  },
+  contenido: {
+    ...contenidoPantalla,
     flexGrow: 1,
-    backgroundColor: '#FDF8F5',
-    paddingHorizontal: 20,
-    paddingTop: 56,
-    paddingBottom: 32,
+    justifyContent: 'center',
+    paddingVertical: espacio.xxl,
+    gap: espacio.l,
   },
   logo: {
-    width: 112,
-    height: 112,
     alignSelf: 'center',
-    marginBottom: 16,
+    width: 120,
+    height: 120,
   },
-  titulo: {
-    fontSize: 34,
-    fontWeight: 'bold',
-    fontFamily: 'serif',
-    color: '#3B2A25',
-    textAlign: 'center',
-    marginBottom: 16,
+  presentacion: {
+    gap: espacio.s,
+    marginBottom: espacio.s,
   },
   lema: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginBottom: 12,
+    ...tipografia.titular,
+    color: colores.texto,
   },
   descripcion: {
-    fontSize: 14,
-    color: '#7A6A64',
-    marginBottom: 20,
+    ...tipografia.cuerpo,
+    color: colores.textoSuave,
   },
-  etiqueta: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#3B2A25',
-    marginBottom: 8,
+  error: {
+    ...tipografia.cuerpo,
+    color: colores.peligro,
   },
   ayuda: {
-    marginVertical: 20,
-    fontSize: 14,
-    color: '#8E3B4D',
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
-  aviso: {
-    fontSize: 12,
-    color: '#7A6A64',
-  },
-  error: { fontSize: 15, color: '#8E3B4D', marginBottom: 16 },
 });

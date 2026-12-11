@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import {
   configurarPresentacionNotificaciones,
   guardarPedidoConNotificacion,
+  mostrarAviso,
   solicitarPermisos,
 } from '../src/servicios/notificaciones';
 
@@ -113,7 +114,7 @@ describe('permisos y plataformas', () => {
       name: 'Pedidos',
       importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#722F37',
+      lightColor: '#8E3B4D',
     });
     expect(Notifications.setNotificationChannelAsync.mock.invocationCallOrder[0])
       .toBeLessThan(Notifications.requestPermissionsAsync.mock.invocationCallOrder[0]);
@@ -205,5 +206,30 @@ describe('fallos posteriores al guardado', () => {
     });
     expect(guardar).toHaveBeenCalledTimes(1);
     expect(console.warn).toHaveBeenCalledWith(expect.any(String), error);
+  });
+});
+
+describe('aviso de prueba', () => {
+  const aviso = { titulo: 'Aviso de prueba', cuerpo: 'Hola' };
+
+  test('muestra el título y el cuerpo por el canal de pedidos', async () => {
+    await expect(mostrarAviso(aviso)).resolves.toBe('enviada');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
+      content: { title: 'Aviso de prueba', body: 'Hola', sound: 'default' },
+      trigger: { channelId: 'pedidos' },
+    });
+  });
+
+  test('sin permiso no muestra nada', async () => {
+    Notifications.getPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    Notifications.requestPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    await expect(mostrarAviso(aviso)).resolves.toBe('sin-permiso');
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  test('en web no toca las notificaciones', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await expect(mostrarAviso(aviso)).resolves.toBe('no-disponible');
+    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
   });
 });

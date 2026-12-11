@@ -60,7 +60,7 @@ describe('Pedidos', () => {
     expect(screen.getByText('Saldo $15,00')).toBeTruthy();
     expect(screen.getByText('Pagado')).toBeTruthy();
     expect(screen.getByText(/DJ-1001/)).toBeTruthy();
-    expect(screen.getAllByText('Registró Enny')).toHaveLength(2);
+    expect(screen.getAllByText(/Registró Enny/)).toHaveLength(2);
     expect(screen.getByText(/2 pedidos activos/)).toBeTruthy();
     // La API de pedidos no busca por teléfono; el buscador no debe prometerlo.
     expect(screen.getByText('Buscar por cliente, producto, sabor o código')).toBeTruthy();
@@ -119,6 +119,20 @@ describe('Pedidos', () => {
     expect(await screen.findByText(/140 pedidos activos.*Se muestran 1; usa el buscador/)).toBeTruthy();
   });
 
+  test('separa los pedidos por día de entrega', async () => {
+    const enDias = (dias) => {
+      const fecha = new Date();
+      return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + dias, 12).toISOString();
+    };
+    listarPedidos.mockResolvedValue(lista([
+      pedido({ fechaEntrega: enDias(1) }), pedido({ fechaEntrega: enDias(1) }), pedido({ fechaEntrega: enDias(3) }),
+    ]));
+    await pantallaPedidos();
+    await screen.findAllByText('María Zambrano');
+    expect(screen.getAllByText('Mañana')).toHaveLength(1);
+    expect(screen.getAllByText('12:00')).toHaveLength(3);
+  });
+
   test('marca como atrasado un pedido activo cuya hora ya pasó', async () => {
     listarPedidos.mockResolvedValue(lista([pedido({ fechaEntrega: new Date(Date.now() - 3 * HORA).toISOString() })]));
     await pantallaPedidos();
@@ -128,7 +142,7 @@ describe('Pedidos', () => {
 
 describe('Inicio', () => {
   const pantallaInicio = () => conProveedor(
-    <InicioScreens nombre="Enny" irAPedidos={jest.fn()} alRegistrarPedido={jest.fn()} alCerrarSesion={jest.fn()} />
+    <InicioScreens nombre="Enny" irAPedidos={jest.fn()} alCerrarSesion={jest.fn()} />
   );
 
   test('cuenta las entregas de hoy y muestra la próxima y la siguiente', async () => {
@@ -144,7 +158,8 @@ describe('Inicio', () => {
     expect(await screen.findByLabelText('Entregas hoy: 4')).toBeTruthy();
     expect(screen.getByLabelText('Aún por elaborar hoy: 2')).toBeTruthy();
     expect(await screen.findByText('Rosa Mera')).toBeTruthy();
-    expect(screen.getByText(/Luis Andrade · Bocaditos · Salados · 60 porciones/)).toBeTruthy();
+    expect(screen.getByText('Luis Andrade')).toBeTruthy();
+    expect(screen.getByText(/Bocaditos · Salados · 60 porciones/)).toBeTruthy();
     expect(listarPedidos).toHaveBeenCalledWith({ estado: ['pendiente', 'en_proceso', 'listo'], limite: 2 });
   });
 
@@ -154,5 +169,12 @@ describe('Inicio', () => {
     expect(await screen.findByText('No hay pedidos por entregar.')).toBeTruthy();
     expect(screen.getByLabelText('Entregas hoy: 0')).toBeTruthy();
     expect(screen.queryByText('María Zambrano')).toBeNull();
+  });
+
+  test('no registra pedidos: eso se hace en Pedidos', async () => {
+    listarPedidos.mockResolvedValue(lista([]));
+    await pantallaInicio();
+    await screen.findByText('No hay pedidos por entregar.');
+    expect(screen.queryByText(/Registrar pedido/)).toBeNull();
   });
 });

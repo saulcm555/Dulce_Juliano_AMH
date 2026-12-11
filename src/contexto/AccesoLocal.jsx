@@ -41,7 +41,7 @@ export function AccesoLocal({ children }) {
         await limpiarCache();
         if (actual !== generacion.current) return;
         setUsuario(null);
-        setMensaje(antigua ? 'Por seguridad, vuelve a ingresar. Tus solicitudes siguen guardadas.' : '');
+        setMensaje(antigua ? 'Por seguridad, vuelve a ingresar.' : '');
         setEstado('sin-sesion');
         return;
       }

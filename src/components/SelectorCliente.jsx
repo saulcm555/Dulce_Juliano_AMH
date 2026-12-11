@@ -2,73 +2,102 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useClientes } from '../hooks/useDatosNegocio';
 import { useValorDiferido } from '../hooks/useValorDiferido';
+import { colores, espacio, inactivo, presionado, radio, tipografia } from '../tema';
 import { enmascararTelefono } from '../utils/formato';
+import Boton from './Boton';
+import Campo from './Campo';
 import InputTexto from './InputTexto';
+import MensajeError from './MensajeError';
 
 /** @typedef {Pick<import('../entidades/cliente').Cliente, 'id' | 'nombreCompleto' | 'telefono'>} ClienteElegido */
 
+/** @typedef {'nombreClienteNuevo' | 'telefonoClienteNuevo' | 'ubicacionClienteNuevo' | 'descripcionClienteNuevo'} CampoClienteNuevo */
+
 const SUGERENCIAS = 5;
+
+/**
+ * Campos del cliente nuevo. `error` es el nombre con el que la API y `validarPedido` lo reportan.
+ * @type {({ campo: CampoClienteNuevo, error: string, etiqueta: string, accesible: string } & Partial<Parameters<typeof InputTexto>[0]>)[]}
+ */
+const CAMPOS_NUEVO = [
+  {
+    campo: 'nombreClienteNuevo', error: 'cliente.nombreCompleto', etiqueta: 'Nombre completo',
+    accesible: 'Nombre del cliente nuevo', placeholder: 'María Zambrano', mayusculas: 'words', maxCaracteres: 120,
+  },
+  {
+    campo: 'telefonoClienteNuevo', error: 'cliente.telefono', etiqueta: 'Número telefónico',
+    accesible: 'Teléfono del cliente nuevo', placeholder: '0991234567', tipoTeclado: 'phone-pad', autocompletar: 'tel',
+  },
+  {
+    campo: 'ubicacionClienteNuevo', error: 'cliente.ubicacion', etiqueta: 'Ubicación (opcional)',
+    accesible: 'Ubicación del cliente nuevo', placeholder: 'Av. Manabí y calle Córdova', mayusculas: 'sentences', maxCaracteres: 200,
+  },
+  {
+    campo: 'descripcionClienteNuevo', error: 'cliente.notas', etiqueta: 'Descripción de la persona (opcional)',
+    accesible: 'Descripción del cliente nuevo', placeholder: 'Prefiere coordinar por WhatsApp', mayusculas: 'sentences',
+    multilinea: true, maxCaracteres: 500,
+  },
+];
 
 /**
  * Elige un cliente existente (buscando por nombre o teléfono en la API) o pasa a registrar uno nuevo.
  * @param {{
  *   cliente: ClienteElegido | null,
  *   esNuevo: boolean,
- *   nombreNuevo: string,
- *   telefonoNuevo: string,
+ *   nuevo: Record<CampoClienteNuevo, string>,
  *   errores: Record<string, string>,
  *   deshabilitado?: boolean,
  *   alElegir: (cliente: ClienteElegido | null) => void,
  *   alCambiarModo: (esNuevo: boolean) => void,
- *   alCambiarNombre: (texto: string) => void,
- *   alCambiarTelefono: (texto: string) => void,
+ *   alCambiarNuevo: (campo: CampoClienteNuevo, texto: string) => void,
  * }} props
  */
 export default function SelectorCliente({
-  cliente, esNuevo, nombreNuevo, telefonoNuevo, errores, deshabilitado = false,
-  alElegir, alCambiarModo, alCambiarNombre, alCambiarTelefono,
+  cliente, esNuevo, nuevo, errores, deshabilitado = false, alElegir, alCambiarModo, alCambiarNuevo,
 }) {
   if (esNuevo) {
     return (
-      <View>
-        <Text style={styles.etiqueta}>Nombre completo</Text>
-        <InputTexto
-          placeholder="María Zambrano"
-          valor={nombreNuevo}
-          alCambiar={alCambiarNombre}
-          etiquetaAccesible="Nombre del cliente nuevo"
-          editable={!deshabilitado}
-          estilo={errores['cliente.nombreCompleto'] ? styles.inputError : undefined}
+      <View style={styles.bloque}>
+        {CAMPOS_NUEVO.map(({ campo, error, etiqueta, accesible, placeholder = '', ...opciones }) => (
+          <Campo
+            key={campo}
+            {...opciones}
+            etiqueta={etiqueta}
+            etiquetaAccesible={accesible}
+            placeholder={placeholder}
+            valor={nuevo[campo]}
+            alCambiar={(texto) => alCambiarNuevo(campo, texto)}
+            editable={!deshabilitado}
+            error={errores[error]}
+          />
+        ))}
+        <Boton
+          texto="Buscar un cliente registrado"
+          variante="texto"
+          icono="search"
+          alPresionar={() => alCambiarModo(false)}
+          deshabilitado={deshabilitado}
         />
-        <MensajeError texto={errores['cliente.nombreCompleto']} />
-        <Text style={styles.etiqueta}>Teléfono</Text>
-        <InputTexto
-          placeholder="0991234567"
-          valor={telefonoNuevo}
-          alCambiar={alCambiarTelefono}
-          etiquetaAccesible="Teléfono del cliente nuevo"
-          tipoTeclado="phone-pad"
-          autocompletar="tel"
-          editable={!deshabilitado}
-          estilo={errores['cliente.telefono'] ? styles.inputError : undefined}
-        />
-        <MensajeError texto={errores['cliente.telefono']} />
-        <BotonTexto texto="Buscar un cliente registrado" alPresionar={() => alCambiarModo(false)} deshabilitado={deshabilitado} />
       </View>
     );
   }
 
   if (cliente) {
     return (
-      <View>
+      <View style={styles.bloque}>
         <View style={styles.elegido}>
           <View style={styles.textos}>
             <Text style={styles.nombre}>{cliente.nombreCompleto}</Text>
             <Text style={styles.detalle}>{enmascararTelefono(cliente.telefono)}</Text>
           </View>
-          <BotonTexto texto="Cambiar" etiqueta="Cambiar cliente" alPresionar={() => alElegir(null)} deshabilitado={deshabilitado} />
+          <Boton
+            texto="Cambiar"
+            etiqueta="Cambiar cliente"
+            variante="texto"
+            alPresionar={() => alElegir(null)}
+            deshabilitado={deshabilitado}
+          />
         </View>
-        {errores.clienteId ? <View style={styles.espacio} /> : null}
         <MensajeError texto={errores.clienteId} />
       </View>
     );
@@ -95,138 +124,84 @@ function BuscadorClientes({ error, deshabilitado, alElegir, alCrearNuevo }) {
   const clientes = consulta.datos?.datos ?? [];
 
   return (
-    <View>
+    <View style={styles.bloque}>
       <InputTexto
         placeholder="Buscar por nombre o teléfono"
         valor={busqueda}
         alCambiar={setBusqueda}
         etiquetaAccesible="Buscar cliente por nombre o teléfono"
         editable={!deshabilitado}
-        estilo={error ? styles.inputError : undefined}
+        conError={Boolean(error)}
       />
       <MensajeError texto={error} />
 
-      {consulta.estado === 'cargando' ? <ActivityIndicator color="#8E3B4D" accessibilityLabel="Buscando clientes" /> : null}
+      {consulta.estado === 'cargando' ? <ActivityIndicator color={colores.acento} accessibilityLabel="Buscando clientes" /> : null}
       {consulta.estado === 'error' ? (
-        <View style={styles.filaAviso}>
-          <Text style={styles.aviso}>{consulta.error}</Text>
-          <BotonTexto texto="Reintentar" alPresionar={consulta.reintentar} deshabilitado={deshabilitado} />
+        <View>
+          <Text style={styles.detalle}>{consulta.error}</Text>
+          <Boton texto="Reintentar" variante="texto" alPresionar={consulta.reintentar} deshabilitado={deshabilitado} />
         </View>
       ) : null}
       {consulta.estado === 'vacio' ? (
-        <Text style={styles.aviso}>{diferida ? 'No hay clientes con esa búsqueda.' : 'Aún no hay clientes registrados.'}</Text>
+        <Text style={styles.detalle}>{diferida ? 'No hay clientes con esa búsqueda.' : 'Aún no hay clientes registrados.'}</Text>
       ) : null}
 
-      {clientes.map((cliente) => (
-        <Pressable
-          key={cliente.id}
-          onPress={() => alElegir(cliente)}
-          disabled={deshabilitado}
-          accessibilityRole="button"
-          accessibilityLabel={`Elegir a ${cliente.nombreCompleto}`}
-          style={({ pressed }) => [styles.opcion, pressed && styles.presionado]}
-        >
-          <Text style={styles.nombre}>{cliente.nombreCompleto}</Text>
-          <Text style={styles.detalle}>{enmascararTelefono(cliente.telefono)}</Text>
-        </Pressable>
-      ))}
+      <View>
+        {clientes.map((cliente) => (
+          <Pressable
+            key={cliente.id}
+            onPress={() => alElegir(cliente)}
+            disabled={deshabilitado}
+            accessibilityRole="button"
+            accessibilityLabel={`Elegir a ${cliente.nombreCompleto}`}
+            style={({ pressed }) => [styles.opcion, pressed && presionado, deshabilitado && inactivo]}
+          >
+            <Text style={styles.nombre}>{cliente.nombreCompleto}</Text>
+            <Text style={styles.detalle}>{enmascararTelefono(cliente.telefono)}</Text>
+          </Pressable>
+        ))}
+      </View>
 
-      <BotonTexto texto="+ Cliente nuevo" etiqueta="Registrar cliente nuevo" alPresionar={alCrearNuevo} deshabilitado={deshabilitado} />
+      <Boton
+        texto="Cliente nuevo"
+        etiqueta="Registrar cliente nuevo"
+        variante="secundario"
+        icono="person-add-outline"
+        alPresionar={alCrearNuevo}
+        deshabilitado={deshabilitado}
+      />
     </View>
   );
 }
 
-/** @param {{ texto?: string }} props */
-export function MensajeError({ texto }) {
-  if (!texto) return null;
-  return <Text style={styles.error} accessibilityLiveRegion="polite">{texto}</Text>;
-}
-
-/** @param {{ texto: string, etiqueta?: string, alPresionar: () => void, deshabilitado: boolean }} props */
-function BotonTexto({ texto, etiqueta, alPresionar, deshabilitado }) {
-  return (
-    <Pressable
-      onPress={alPresionar}
-      disabled={deshabilitado}
-      accessibilityRole="button"
-      accessibilityLabel={etiqueta ?? texto}
-      style={[styles.botonTexto, deshabilitado && styles.presionado]}
-    >
-      <Text style={styles.textoBoton}>{texto}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  etiqueta: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#3B2A25',
-    marginBottom: 6,
-  },
-  inputError: {
-    borderColor: '#B3261E',
-  },
-  error: {
-    fontSize: 13,
-    color: '#B3261E',
-    marginTop: -6,
-    marginBottom: 10,
+  bloque: {
+    gap: espacio.l,
   },
   elegido: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7E5E9',
-    borderRadius: 14,
-    padding: 14,
+    gap: espacio.m,
+    backgroundColor: colores.acentoSuave,
+    borderRadius: radio.m,
+    paddingHorizontal: espacio.l,
+    paddingVertical: espacio.s,
   },
   textos: {
     flex: 1,
-  },
-  espacio: {
-    height: 12,
+    minWidth: 0,
   },
   nombre: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#3B2A25',
+    ...tipografia.cuerpoFuerte,
+    color: colores.texto,
   },
   detalle: {
-    fontSize: 13,
-    color: '#7A6A64',
-    marginTop: 2,
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
   opcion: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
-  },
-  presionado: {
-    opacity: 0.5,
-  },
-  filaAviso: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  aviso: {
-    flex: 1,
-    fontSize: 13,
-    color: '#7A6A64',
-    marginBottom: 8,
-  },
-  botonTexto: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingVertical: 8,
-  },
-  textoBoton: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#8E3B4D',
+    paddingVertical: espacio.m,
+    borderBottomWidth: 1,
+    borderBottomColor: colores.borde,
   },
 });

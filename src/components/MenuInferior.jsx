@@ -1,49 +1,33 @@
-import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFonts } from 'expo-font';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ALTO_TACTIL, colores, espacio, presionado, tipografia } from '../tema';
 
 const OPCIONES = /** @type {const} */ ([
-  { nombre: 'Hoy', icono: 'home-outline' },
-  { nombre: 'Pedidos', icono: 'clipboard-outline' },
-  { nombre: 'Clientes', icono: 'people-outline' },
-  { nombre: 'Finanzas', icono: 'bar-chart-outline' },
-  { nombre: 'Solicitudes', icono: 'document-text-outline' },
-  { nombre: 'Notificaciones', icono: 'notifications-outline' },
+  { nombre: 'Hoy', icono: 'home-outline', iconoActivo: 'home' },
+  { nombre: 'Pedidos', icono: 'clipboard-outline', iconoActivo: 'clipboard' },
+  { nombre: 'Clientes', icono: 'people-outline', iconoActivo: 'people' },
+  { nombre: 'Finanzas', icono: 'bar-chart-outline', iconoActivo: 'bar-chart' },
+  { nombre: 'Notificaciones', icono: 'notifications-outline', iconoActivo: 'notifications' },
 ]);
 
-/**
- * @param {{
- *   pantallaActual: string,
- *   setPantallaActual: (pantalla: string) => void,
- *   compacto?: boolean,
- * }} props
- */
-export default function MenuInferior({ pantallaActual, setPantallaActual, compacto = false }) {
-  const [fuenteCargada] = useFonts({ Manrope_400Regular });
-  const colorActivo = compacto ? '#933F57' : '#8E3B4D';
-  const colorInactivo = compacto ? '#38271F' : '#3B2A25';
-
+/** @param {{ pantallaActual: string, setPantallaActual: (pantalla: string) => void }} props */
+export default function MenuInferior({ pantallaActual, setPantallaActual }) {
   return (
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
-      style={[styles.menu, compacto && styles.menuCompacto]}
+      style={styles.menu}
       accessibilityRole="tablist"
       accessibilityLabel="Navegación principal"
     >
       {OPCIONES.map((opcion) => {
         const activo = pantallaActual === opcion.nombre;
-        const color = activo ? colorActivo : colorInactivo;
+        const color = activo ? colores.acento : colores.textoSuave;
 
         return (
           <Pressable
             key={opcion.nombre}
-            style={[
-              styles.boton,
-              activo && styles.botonActivo,
-              compacto && activo && styles.botonActivoCompacto,
-            ]}
+            style={({ pressed }) => [styles.boton, pressed && presionado]}
             onPress={() => setPantallaActual(opcion.nombre)}
             accessibilityRole="tab"
             accessibilityLabel={opcion.nombre}
@@ -51,19 +35,18 @@ export default function MenuInferior({ pantallaActual, setPantallaActual, compac
             aria-selected={activo}
           >
             <Ionicons
-              name={opcion.icono}
-              size={compacto ? 20 : 24}
+              name={activo ? opcion.iconoActivo : opcion.icono}
+              size={24}
               color={color}
               accessible={false}
               aria-hidden
             />
             <Text
-              style={[
-                styles.texto,
-                compacto && styles.textoCompacto,
-                compacto && fuenteCargada && styles.fuenteCompacta,
-                { color },
-              ]}
+              style={[styles.texto, { color }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              maxFontSizeMultiplier={1.2}
             >
               {opcion.nombre}
             </Text>
@@ -77,43 +60,25 @@ export default function MenuInferior({ pantallaActual, setPantallaActual, compac
 const styles = StyleSheet.create({
   menu: {
     flexDirection: 'row',
-    backgroundColor: '#FDF8F5',
+    backgroundColor: colores.superficie,
     borderTopWidth: 1,
-    borderTopColor: '#E8D9D3',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    borderTopColor: colores.borde,
   },
   boton: {
-    flex: 1,
-    minWidth: 48,
-    minHeight: 48,
+    // Cada pestaña crece según su texto: así "Notificaciones" cabe en pantallas angostas.
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 52,
+    paddingHorizontal: espacio.xs,
+    minHeight: ALTO_TACTIL + espacio.s,
     alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 14,
-  },
-  botonActivo: {
-    backgroundColor: '#F7E5E9',
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: espacio.s,
   },
   texto: {
-    fontSize: 12,
-    marginTop: 2,
+    ...tipografia.menu,
+    letterSpacing: -0.2,
     textAlign: 'center',
-    flexShrink: 1,
-  },
-  menuCompacto: {
-    minHeight: 80,
-    alignItems: 'center',
-    backgroundColor: '#FFF9F1',
-    borderTopColor: '#E6DDD2',
-  },
-  botonActivoCompacto: {
-    backgroundColor: '#F9E8EC',
-  },
-  textoCompacto: {
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  fuenteCompacta: {
-    fontFamily: 'Manrope_400Regular',
   },
 });

@@ -83,6 +83,13 @@ export function estaAtrasado(pedido, ahora = new Date()) {
   return activo && new Date(pedido.fechaEntrega).getTime() < ahora.getTime();
 }
 
+/** Cómo lee un pedido el lector de pantalla. @param {Pedido} pedido @param {Date} [ahora] */
+export function etiquetaPedido(pedido, ahora = new Date()) {
+  const estado = ETIQUETAS_ESTADO[pedido.estado] ?? pedido.estado;
+  const atraso = estaAtrasado(pedido, ahora) ? ', atrasado' : '';
+  return `Pedido ${pedido.codigo} de ${pedido.cliente.nombreCompleto}, ${formatoEntrega(pedido.fechaEntrega, ahora)}, ${estado}${atraso}`;
+}
+
 /** "Pagado" o "Saldo $15,00". Un pedido cancelado no tiene saldo. @param {Pedido} pedido */
 export function textoSaldo(pedido) {
   if (pedido.estado === 'cancelado') return 'Sin saldo';
@@ -94,6 +101,7 @@ export function textoProducto({ especificaciones: e }) {
   return `${e.tipoProducto} · ${e.sabor} · ${e.porciones} ${e.porciones === 1 ? 'porción' : 'porciones'}`;
 }
 
+const DIAS_LARGOS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MESES_LARGOS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
@@ -111,10 +119,19 @@ export function nombreMes(mes) {
   return `${MESES_LARGOS[numero - 1]} ${anio}`;
 }
 
+/** "Jueves 10 de diciembre". @param {Date} fecha */
+export function formatoFechaLarga(fecha) {
+  return `${DIAS_LARGOS[fecha.getDay()]} ${fecha.getDate()} de ${MESES_LARGOS[fecha.getMonth()].toLowerCase()}`;
+}
+
+/** "sáb 12 dic" → "Sáb 12 dic". @param {string} texto */
+export function conMayuscula(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 /** "2026-12" → "Dic". @param {string} mes */
 export function mesCorto(mes) {
-  const nombre = MESES[Number(mes.split('-')[1]) - 1];
-  return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  return conMayuscula(MESES[Number(mes.split('-')[1]) - 1]);
 }
 
 /**

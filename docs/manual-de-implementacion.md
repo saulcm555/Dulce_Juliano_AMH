@@ -9,7 +9,7 @@ Entorno comprobado en Windows con Node 24.11.1 y npm 11.6.2. El backend declara 
 ## Directorios
 
 - `src/app/` contiene rutas de Expo Router. `src/screens/` contiene pantallas y `src/components/` tarjetas, cabeceras, formularios y EstadoLista.
-- `src/contexto/` gestiona sesión, negocio y solicitudes. `src/hooks/` controla consultas, filtros diferidos y feriados.
+- `src/contexto/` gestiona sesión y negocio. `src/hooks/` controla consultas, filtros diferidos y feriados.
 - `src/servicios/` agrupa HTTP, caché, fotos y notificaciones. `src/config/api.js` resuelve la URL. `src/utils/` concentra formato de fechas, moneda y filtros.
 - `backend/src/modulos/` separa clientes, pedidos, pagos, finanzas e imágenes. `backend/scripts/` contiene setup, seed, demo y comprobación HTTP.
 - `backend/test/` y `__tests__/` contienen pruebas del servidor y de la app. `assets/` contiene recursos gráficos.

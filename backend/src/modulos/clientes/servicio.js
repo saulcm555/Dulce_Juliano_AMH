@@ -5,6 +5,7 @@ import { normalizarBusqueda } from '../../compartido/texto.js';
 const REGLAS = {
   nombreCompleto: texto({ min: 2, max: 120 }),
   telefono: telefono(),
+  ubicacion: opcional(texto({ max: 200 })),
   notas: opcional(textoLargo({ max: 500 })),
 };
 
@@ -13,6 +14,7 @@ export function aClienteApi(fila) {
     id: fila.id,
     nombreCompleto: fila.nombre_completo,
     telefono: fila.telefono,
+    ubicacion: fila.ubicacion,
     notas: fila.notas,
     pedidosActivos: fila.pedidos_activos,
     ultimaEntrega: fila.ultima_entrega,
@@ -52,6 +54,7 @@ export function crearServicioClientes({ repositorio, reloj = () => new Date() })
         nombreCompleto: datos.nombreCompleto,
         nombreBusqueda: normalizarBusqueda(datos.nombreCompleto),
         telefono: datos.telefono,
+        ubicacion: datos.ubicacion ?? null,
         notas: datos.notas ?? null,
         creadoPor: integrante.id,
         ahora: reloj().toISOString(),
@@ -70,6 +73,7 @@ export function crearServicioClientes({ repositorio, reloj = () => new Date() })
         nombreCompleto,
         nombreBusqueda: normalizarBusqueda(nombreCompleto),
         telefono: telefonoFinal,
+        ubicacion: Object.hasOwn(cambios, 'ubicacion') ? cambios.ubicacion : actual.ubicacion,
         notas: Object.hasOwn(cambios, 'notas') ? cambios.notas : actual.notas,
         ahora: reloj().toISOString(),
       });

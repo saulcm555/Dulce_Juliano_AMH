@@ -4,7 +4,8 @@
  * @property {number} id
  * @property {string} nombreCompleto
  * @property {string} telefono - De 7 a 15 dígitos; único por cliente.
- * @property {string | null} notas
+ * @property {string | null} [ubicacion] - Falta en listas guardadas sin conexión antes de que existiera.
+ * @property {string | null} notas - Descripción de la persona.
  * @property {number} pedidosActivos - Pedidos que no están entregados ni cancelados.
  * @property {string | null} ultimaEntrega - Fecha ISO UTC de su último pedido.
  * @property {string} creadoEn - Fecha ISO UTC
@@ -16,7 +17,8 @@
  * @typedef {Object} DatosCliente
  * @property {string} nombreCompleto
  * @property {string} telefono
- * @property {string} [notas]
+ * @property {string} [ubicacion]
+ * @property {string} [notas] - Descripción de la persona.
  */
 
 /**

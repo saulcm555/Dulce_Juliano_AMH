@@ -1,64 +1,51 @@
 import { memo } from 'react';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { StyleSheet, Text, View } from 'react-native';
+import { colores, espacio, tipografia } from '../tema';
 
 /**
  * @param {{
  *   nombre: string,
  *   telefono?: string,
  *   detalle: string,
- *   mostrarFlecha?: boolean,
+ *   ubicacion?: string | null,
+ *   descripcion?: string | null,
  * }} props
  */
-function TarjetaCliente({ nombre, telefono, detalle, mostrarFlecha = false }) {
+function TarjetaCliente({ nombre, telefono, detalle, ubicacion, descripcion }) {
+  const etiqueta = [nombre, telefono && `Teléfono: ${telefono}`, detalle, ubicacion && `Ubicación: ${ubicacion}`, descripcion]
+    .filter(Boolean).join('. ');
+
   return (
     <View
-      style={styles.tarjeta}
+      style={styles.fila}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${nombre}. ${telefono ? `Teléfono: ${telefono}. ` : ''}${detalle}`}
+      accessibilityLabel={etiqueta}
     >
-      <View style={styles.textos}>
-        <Text style={styles.nombre}>{nombre}</Text>
-        <Text style={styles.detalle}>
-          {telefono ? <>{telefono} · {detalle}</> : detalle}
-        </Text>
-      </View>
-      {mostrarFlecha ? (
-        <Ionicons name="chevron-forward" size={20} color="#38271F" accessible={false} aria-hidden />
-      ) : null}
+      <Text style={styles.nombre}>{nombre}</Text>
+      <Text style={styles.detalle}>
+        {telefono ? <>{telefono} · {detalle}</> : detalle}
+      </Text>
+      {ubicacion ? <Text style={styles.detalle}>Ubicación: {ubicacion}</Text> : null}
+      {descripcion ? <Text style={styles.detalle}>{descripcion}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tarjeta: {
-    minHeight: 80,
-    padding: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E6DDD2',
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  textos: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
+  fila: {
+    gap: espacio.xs,
+    paddingVertical: espacio.l,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
   },
   nombre: {
-    fontFamily: 'Manrope_600SemiBold',
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#38271F',
+    ...tipografia.cuerpoFuerte,
+    color: colores.texto,
   },
   detalle: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
 });
 

@@ -85,8 +85,7 @@ describe('detalle del pedido', () => {
   test('muestra los datos, el saldo y el historial de pagos', async () => {
     obtenerPedido.mockResolvedValue(pedido());
     await abrir();
-    expect(await screen.findByText('DJ-1001')).toBeTruthy();
-    expect(screen.getByText('María Zambrano')).toBeTruthy();
+    expect(await screen.findByText('María Zambrano')).toBeTruthy();
     expect(screen.getByText('Teléfono: 0991234567')).toBeTruthy();
     expect(screen.getByText('Relleno: Manjar')).toBeTruthy();
     expect(screen.getByLabelText('Saldo pendiente: $15,00')).toBeTruthy();

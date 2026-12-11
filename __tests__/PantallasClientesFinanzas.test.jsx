@@ -58,7 +58,7 @@ describe('Clientes', () => {
     expect(screen.getByText('José Cedeño')).toBeTruthy();
     expect(screen.getByLabelText(/María Zambrano\. Teléfono: 09 · · · · 214\. 1 pedido activo/)).toBeTruthy();
     expect(screen.queryByText(/0991234214/)).toBeNull();
-    expect(screen.getByText('Clientes · 2 clientes')).toBeTruthy();
+    expect(screen.getByText('2 clientes')).toBeTruthy();
     expect(screen.queryByText('Diana Vera')).toBeNull();
   });
 
@@ -82,12 +82,20 @@ describe('Clientes', () => {
     expect(await screen.findByText('María Zambrano')).toBeTruthy();
   });
 
-  test('el botón Registrar un encargo abre el registro', async () => {
-    listarClientes.mockResolvedValue(lista([]));
-    const alRegistrarPedido = jest.fn();
-    await pantalla({ alRegistrarPedido });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Registrar un encargo' }));
-    expect(alRegistrarPedido).toHaveBeenCalledTimes(1);
+  test('muestra la ubicación y la descripción solo si el cliente las tiene', async () => {
+    const sinUbicacion = cliente({ id: 2, nombreCompleto: 'José Cedeño' }); // como una lista guardada antes de que existiera
+    listarClientes.mockResolvedValue(lista([cliente({ ubicacion: 'Av. Manabí', notas: 'Prefiere WhatsApp' }), sinUbicacion]));
+    await pantalla();
+    expect(await screen.findByText('Ubicación: Av. Manabí')).toBeTruthy();
+    expect(screen.getByText('Prefiere WhatsApp')).toBeTruthy();
+    expect(screen.getAllByText(/^Ubicación:/)).toHaveLength(1);
+  });
+
+  test('solo permite buscar: no ofrece registrar encargos', async () => {
+    listarClientes.mockResolvedValue(lista([cliente()]));
+    await pantalla();
+    await screen.findByText('María Zambrano');
+    expect(screen.queryByText(/Registrar/)).toBeNull();
   });
 });
 

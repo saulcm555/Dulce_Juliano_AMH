@@ -35,7 +35,7 @@ El adaptador transforma la respuesta en `{ fecha, nombre }`, elimina duplicados 
 - `src/hooks/useFeriados.js` gestiona carga, error, vacío y reintento. Consulta al cambiar de año y reutiliza los datos mientras se cambia de día u hora dentro de ese año. Cancela al cambiar de año o desmontarse y descarta respuestas anteriores.
 - `AvisoFeriado` integra la comprobación junto al selector de entrega de `NuevoPedidoModal`, conservando el flujo real de guardado de la parte 2.
 - `FeriadosScreen` presenta fechas futuras desde Inicio. Se conserva la ruta protegida `/publicaciones` para que los enlaces anteriores sigan funcionando.
-- Se reutilizan `EstadoLista`, `BotonPrincipal` y las funciones de fecha existentes. No se añaden dependencias.
+- Se reutilizan `EstadoLista`, `Boton` y las funciones de fecha existentes. No se añaden dependencias.
 
 La comprobación compara la clave del día en la hora local del teléfono con la fecha civil del proveedor. No convierte el feriado a medianoche UTC, lo que evitaría desplazarlo al día anterior en Ecuador. La fecha del pedido conserva su conversión habitual a ISO UTC al guardarse en la API propia.
 

@@ -1,8 +1,18 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
+import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
+import { colores } from '../tema';
 
 const CANAL_PEDIDOS = 'pedidos';
+
+/**
+ * Expo Go para Android no admite notificaciones push desde el SDK 53: ahí no se puede obtener un
+ * token. Los avisos locales sí funcionan.
+ */
+export function pushNoDisponibleEnExpoGo() {
+  return Platform.OS === 'android' && isRunningInExpoGo();
+}
 
 export function configurarPresentacionNotificaciones() {
   if (Platform.OS === 'web') return;
@@ -24,7 +34,7 @@ export async function configurarCanalAndroid() {
     name: 'Pedidos',
     importance: AndroidImportance.MAX,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#722F37',
+    lightColor: colores.acento,
   });
 }
 
@@ -57,6 +67,24 @@ async function prepararCanalPedidos() {
 }
 
 /**
+ * Muestra un aviso en este teléfono, pidiendo permiso si hace falta.
+ * @param {{ titulo: string, cuerpo: string }} aviso
+ * @returns {Promise<'enviada' | 'sin-permiso' | 'no-disponible'>}
+ */
+export async function mostrarAviso({ titulo, cuerpo }) {
+  if (Platform.OS === 'web') return 'no-disponible';
+
+  const canal = await prepararCanalPedidos();
+  if (!await solicitarPermisos()) return 'sin-permiso';
+
+  await Notifications.scheduleNotificationAsync({
+    content: { title: titulo, body: cuerpo, sound: 'default' },
+    trigger: canal ? { channelId: canal } : null,
+  });
+  return 'enviada';
+}
+
+/**
  * @template {{ status: number, pedido?: { codigo: string } }} R
  * @param {() => Promise<R>} guardarEnServidor
  */
@@ -68,28 +96,13 @@ export async function guardarPedidoConNotificacion(guardarEnServidor) {
     throw new Error('El servidor no confirmó el guardado del pedido.');
   }
 
-  if (Platform.OS === 'web') {
-    return { respuesta, notificacion: 'no-disponible' };
-  }
-
   try {
-    const canal = await prepararCanalPedidos();
-
-    if (!await solicitarPermisos()) {
-      return { respuesta, notificacion: 'sin-permiso' };
-    }
-
     const codigo = respuesta?.pedido?.codigo;
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Encargo guardado',
-        body: codigo ? `El pedido ${codigo} se guardó correctamente.` : 'El nuevo encargo se guardó correctamente.',
-        sound: 'default',
-      },
-      trigger: canal ? { channelId: canal } : null,
+    const notificacion = await mostrarAviso({
+      titulo: 'Encargo guardado',
+      cuerpo: codigo ? `El pedido ${codigo} se guardó correctamente.` : 'El nuevo encargo se guardó correctamente.',
     });
-
-    return { respuesta, notificacion: 'enviada' };
+    return { respuesta, notificacion };
   } catch (error) {
     console.warn('El pedido se guardó, pero no se pudo mostrar la notificación:', error);
     return { respuesta, notificacion: 'error' };

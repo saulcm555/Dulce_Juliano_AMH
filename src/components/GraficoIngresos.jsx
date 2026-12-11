@@ -1,4 +1,11 @@
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { colores, espacio, radio, tipografia } from '../tema';
+
+const ALTO_BARRAS = 140;
+/** Ancho aproximado de un carácter del valor de cada barra. */
+const ANCHO_CARACTER = 8.5;
+/** Un mes sin ingresos deja una marca en la base en lugar de desaparecer. */
+const ALTO_MINIMO_BARRA = 2;
 
 /**
  * @param {{
@@ -19,7 +26,7 @@ export default function GraficoIngresos({
   const mayorIngreso = Math.max(1, ...datos.map((ingreso) => ingreso.monto));
   const anchoColumna = Math.max(
     30,
-    ...datos.map((ingreso) => Math.max(ingreso.mes.length, `$${Math.round(ingreso.monto)}`.length) * 7)
+    ...datos.map((ingreso) => Math.max(ingreso.mes.length, `$${Math.round(ingreso.monto)}`.length) * ANCHO_CARACTER)
   ) * escala;
   const anchoMinimo = datos.length * anchoColumna + Math.max(0, datos.length - 1) * 12;
   const descripcion = datos.map((ingreso) => {
@@ -29,7 +36,7 @@ export default function GraficoIngresos({
 
   return (
     <View
-      style={styles.tarjeta}
+      style={styles.bloque}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${titulo}. ${descripcion}. ${nota}`}
@@ -40,7 +47,7 @@ export default function GraficoIngresos({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.contenidoGrafico}
       >
-        <View style={[styles.grafico, { minWidth: anchoMinimo, height: 136 + 36 * escala }]}>
+        <View style={[styles.grafico, { minWidth: anchoMinimo, height: ALTO_BARRAS + espacio.l + 40 * escala }]}>
           {datos.map((ingreso) => {
             const activo = ingreso.mes === mesActivo;
 
@@ -52,7 +59,7 @@ export default function GraficoIngresos({
                 <View
                   style={[
                     styles.barra,
-                    { height: Math.round((ingreso.monto / mayorIngreso) * 120) },
+                    { height: Math.max(ALTO_MINIMO_BARRA, Math.round((ingreso.monto / mayorIngreso) * ALTO_BARRAS)) },
                     activo && styles.barraActiva,
                   ]}
                 />
@@ -70,25 +77,18 @@ export default function GraficoIngresos({
 }
 
 const styles = StyleSheet.create({
-  tarjeta: {
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: '#E6DDD2',
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+  bloque: {
+    gap: espacio.m,
   },
   titulo: {
-    fontFamily: 'Manrope_600SemiBold',
-    fontSize: 14,
-    lineHeight: 22,
-    color: '#38271F',
+    ...tipografia.seccion,
+    color: colores.texto,
   },
   grafico: {
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 12,
+    gap: espacio.m,
   },
   contenidoGrafico: {
     flexGrow: 1,
@@ -97,36 +97,33 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     alignItems: 'center',
-    gap: 8,
+    gap: espacio.s,
   },
   valorBarra: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
+    ...tipografia.apoyo,
+    fontVariant: tipografia.monto.fontVariant,
+    color: colores.textoSuave,
   },
   barra: {
     width: '100%',
-    maxWidth: 30,
-    borderRadius: 6,
-    backgroundColor: '#E2D7CE',
+    maxWidth: 40,
+    borderTopLeftRadius: radio.s,
+    borderTopRightRadius: radio.s,
+    backgroundColor: colores.acentoMedio,
   },
   barraActiva: {
-    backgroundColor: '#933F57',
+    backgroundColor: colores.acento,
   },
   etiquetaMes: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
   textoActivo: {
-    color: '#933F57',
+    fontFamily: tipografia.apoyoFuerte.fontFamily,
+    color: colores.acento,
   },
   nota: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#7C6B60',
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
 });

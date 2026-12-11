@@ -6,17 +6,16 @@ Usa una cuenta y datos de laboratorio. Anota la versión instalada, la fecha y l
 |---|---|---|---|---|---|---|---|---|---|
 | M01 | Sesión | APK y cuenta del seed | Entrar, cerrar sesión y volver atrás | Abre Inicio y después protege las rutas privadas | | Pendiente | | | |
 | M02 | CRUD de clientes (Swagger) | JWT y teléfono nuevo | POST cliente, GET por ID, PATCH teléfono, DELETE y consultar de nuevo | 201, lectura y edición 200, borrado 204, consulta 404 | | Pendiente | | | |
-| M03 | Pedido en feriado | Cliente y fecha futura de Nager.Date | Desde Inicio registrar pastel, elegir el feriado, revisar aviso y guardar | Alerta informativa y detalle persistido con la fecha elegida | | Pendiente | | | |
+| M03 | Pedido en feriado | Cliente y fecha futura de Nager.Date | Desde Pedidos registrar pastel, elegir el feriado, revisar aviso y guardar | Alerta informativa y detalle persistido con la fecha elegida | | Pendiente | | | |
 | M04 | Filtrar entregas | Pedidos activos, entregados y cancelados en días distintos | Comparar Activos, Hoy e Historial con sus fechas y estados | Hoy incluye entregados de hoy y excluye cancelados. Historial incluye entregados y cancelados | | Pendiente | | | |
 | M05 | Registrar abono | Pedido activo de $45 sin pagos | Abonar $15, recargar detalle, liquidar los $30 restantes | Saldo $30 tras el abono y $0 después de liquidar | | Pendiente | | | |
 | M06 | Finanzas | Anotar totales del mes y saldo antes del pago | Registrar un abono vigente de $15 y actualizar Finanzas | Cobrado del mes sube $15 y saldo agregado baja $15 | | Pendiente | | | |
 | M07 | Feriados desde Inicio | Internet y sesión | Abrir Próximos feriados, alternar año y ampliar fechas | Muestra fechas de Ecuador agrupadas por mes o mensaje vacío | | Pendiente | | | |
-| M08 | Notificación local | Android con permisos | Pulsar Enviar Notificación Local y observar bandeja y canal | Llega la notificación local según los permisos | | Pendiente | | | |
+| M08 | Notificación local | Android con permisos | Pulsar Enviar notificación local y observar bandeja y canal | Llega la notificación local según los permisos | | Pendiente | | | |
 | M09 | Notificación push | APK físico con FCM y red | Registrar token en el panel, enviar mensaje de prueba mediante Expo y revisar recibo y bandeja | Recepción en segundo plano en el dispositivo destinatario | | Pendiente | | | |
 | M10 | Carga y vacío | Cuenta de laboratorio y red lenta | Abrir Clientes y buscar un teléfono inexistente | Indicador de carga seguido de mensaje vacío | | Pendiente | | | |
 | M11 | Error y reintento | Consulta nueva sin caché | Interrumpir conexión, abrir la consulta, reconectar y pulsar Reintentar | Mensaje de error y recuperación de datos | | Pendiente | | | |
 | M12 | Caché sin conexión | Cargar Pedidos con red | Desconectar, volver a Pedidos con el mismo filtro y refrescar | Lista guardada visible con aviso de antigüedad | | Pendiente | | | |
-| M13 | Solicitudes locales | Pantalla Solicitudes | Agregar dos, eliminar la segunda y reabrir la pantalla | Contador y registros coinciden después de reabrir | | Pendiente | | | |
 | M14 | Validación 400 | JWT válido | POST /clientes con teléfono abc y nombre A | 400 con errores por campo | | Pendiente | | | |
 | M15 | Recurso 404 | JWT válido | GET /clientes/999 en base aislada vacía | 404 | | Pendiente | | | |
 | M16 | Conflicto 409 | Cliente con teléfono registrado | POST /clientes con ese teléfono y otro nombre | 409 y se conserva el cliente original | | Pendiente | | | |
@@ -43,6 +42,5 @@ Usa el mismo dispositivo, conjunto de datos y versión de Android en ambas ejecu
 
 | Dispositivo / Android | Commit / APK | Escenario | Registros | Tiempo o memoria observados | Observaciones | Fecha y responsable |
 |---|---|---|---|---|---|---|
-| | | Abrir, desplazar y eliminar una solicitud | | | | |
 | | | Buscar clientes y alternar filtros de pedidos | | | | |
 | | | Actualizar Finanzas y ampliar feriados | | | | |

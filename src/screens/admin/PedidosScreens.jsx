@@ -1,20 +1,23 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import BotonPrincipal from '../../components/BotonPrincipal';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import Boton from '../../components/Boton';
+import Campo from '../../components/Campo';
 import Encabezado from '../../components/Encabezado';
 import EstadoLista from '../../components/EstadoLista';
-import InputTexto from '../../components/InputTexto';
+import Pestanas from '../../components/Pestanas';
 import TarjetaPedido from '../../components/TarjetaPedido';
 import { usePedidos } from '../../hooks/useDatosNegocio';
 import { useValorDiferido } from '../../hooks/useValorDiferido';
+import { colores, contenidoPantalla, espacio, tipografia } from '../../tema';
 import { filtrosDePestana } from '../../utils/filtrosPedidos';
-import { claveDelDia, contar } from '../../utils/formato';
+import { claveDelDia, conMayuscula, contar, formatoDia } from '../../utils/formato';
 
 /** @typedef {import('../../utils/filtrosPedidos').Filtro} Filtro */
+/** @typedef {import('../../entidades/pedido').Pedido} Pedido */
 
-const FILTROS = /** @type {Filtro[]} */ (['Activos', 'Hoy', 'Historial']);
+const FILTROS = /** @type {{ valor: Filtro }[]} */ ([{ valor: 'Activos' }, { valor: 'Hoy' }, { valor: 'Historial' }]);
 const VACIO = {
-  Activos: 'No hay pedidos por entregar. Registra uno nuevo con el botón de arriba.',
+  Activos: 'No hay pedidos por entregar. Registra uno nuevo con el botón de abajo.',
   Hoy: 'No hay entregas programadas para hoy.',
   Historial: 'Todavía no hay pedidos entregados ni cancelados.',
 };
@@ -26,11 +29,14 @@ function textoConteo(filtro, total) {
   return `${contar(total, 'pedido activo', 'pedidos activos')} · ordenados por entrega`;
 }
 
+/** @param {Pedido} pedido */
+const diaDeEntrega = (pedido) => claveDelDia(new Date(pedido.fechaEntrega));
+
 /**
  * @param {{
  *   alRegistrarPedido: () => void,
  *   alCerrarSesion: () => void,
- *   alAbrirPedido?: (pedido: import('../../entidades/pedido').Pedido) => void,
+ *   alAbrirPedido?: (pedido: Pedido) => void,
  * }} props
  */
 export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAbrirPedido }) {
@@ -46,32 +52,18 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
   const buscando = busquedaDiferida.trim() !== '';
 
   const encabezado = (
-    <View>
-      <Encabezado titulo="Pedidos" subtitulo="Una lista para toda la familia" alCerrarSesion={alCerrarSesion} />
+    <View style={styles.encabezado}>
+      <Encabezado titulo="Pedidos" alCerrarSesion={alCerrarSesion} />
 
-      <Text style={styles.etiqueta}>Buscar por cliente, producto, sabor o código</Text>
-      <InputTexto
+      <Campo
+        etiqueta="Buscar por cliente, producto, sabor o código"
         placeholder="María, chocolate o DJ-1001"
         valor={busqueda}
         alCambiar={setBusqueda}
         etiquetaAccesible="Buscar pedidos por cliente, producto, sabor o código"
       />
 
-      <View style={styles.filtros} accessibilityRole="tablist">
-        {FILTROS.map((nombre) => (
-          <Pressable
-            key={nombre}
-            style={[styles.filtro, filtro === nombre && styles.filtroActivo]}
-            onPress={() => setFiltro(nombre)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: filtro === nombre }}
-          >
-            <Text style={[styles.filtroTexto, filtro === nombre && styles.filtroTextoActivo]}>{nombre}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <BotonPrincipal texto="+ Registrar pedido" estilo={styles.boton} alPresionar={alRegistrarPedido} />
+      <Pestanas opciones={FILTROS} elegida={filtro} alElegir={(elegida) => setFiltro(elegida)} etiqueta="Qué pedidos mostrar" />
 
       {consulta.datos ? (
         <Text style={styles.conteo}>
@@ -88,67 +80,65 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
     </View>
   );
 
+  /** El título del día va antes de su primer pedido. @param {{ item: Pedido, index: number }} fila */
+  const dibujarPedido = ({ item, index }) => {
+    const cambiaDia = index === 0 || diaDeEntrega(item) !== diaDeEntrega(pedidos[index - 1]);
+    return (
+      <View>
+        {cambiaDia ? (
+          <Text style={styles.dia} accessibilityRole="header">{conMayuscula(formatoDia(new Date(item.fechaEntrega)))}</Text>
+        ) : null}
+        <TarjetaPedido pedido={item} mostrarDia={false} alPresionar={alAbrirPedido} />
+      </View>
+    );
+  };
+
   return (
-    <FlatList
-      style={styles.pantalla}
-      contentContainerStyle={styles.contenido}
-      data={pedidos}
-      keyExtractor={(pedido) => String(pedido.id)}
-      renderItem={({ item }) => <TarjetaPedido pedido={item} alPresionar={alAbrirPedido} />}
-      ListHeaderComponent={encabezado}
-      keyboardShouldPersistTaps="handled"
-      refreshing={consulta.actualizando}
-      onRefresh={consulta.reintentar}
-    />
+    <View style={styles.pantalla}>
+      <FlatList
+        style={styles.pantalla}
+        contentContainerStyle={styles.contenido}
+        data={pedidos}
+        keyExtractor={(pedido) => String(pedido.id)}
+        renderItem={dibujarPedido}
+        ListHeaderComponent={encabezado}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshing={consulta.actualizando}
+        onRefresh={consulta.reintentar}
+      />
+      <View style={styles.pie}>
+        <Boton texto="Registrar pedido" icono="add" alPresionar={alRegistrarPedido} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
-    backgroundColor: '#FDF8F5',
   },
   contenido: {
-    padding: 16,
+    ...contenidoPantalla,
+    paddingBottom: espacio.xl,
   },
-  etiqueta: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#3B2A25',
-    marginBottom: 8,
-  },
-  filtros: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  filtro: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginRight: 8,
-  },
-  filtroActivo: {
-    backgroundColor: '#F7E5E9',
-    borderColor: '#8E3B4D',
-  },
-  filtroTexto: {
-    fontSize: 15,
-    color: '#3B2A25',
-  },
-  filtroTextoActivo: {
-    color: '#8E3B4D',
-    fontWeight: 'bold',
-  },
-  boton: {
-    marginBottom: 12,
+  encabezado: {
+    gap: espacio.l,
   },
   conteo: {
-    fontSize: 13,
-    color: '#7A6A64',
-    marginBottom: 12,
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
+  },
+  dia: {
+    ...tipografia.seccion,
+    color: colores.acento,
+    marginTop: espacio.xl,
+    marginBottom: espacio.s,
+  },
+  pie: {
+    ...contenidoPantalla,
+    paddingVertical: espacio.m,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
   },
 });

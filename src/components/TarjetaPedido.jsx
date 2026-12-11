@@ -1,52 +1,50 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  ETIQUETAS_ESTADO, estaAtrasado, formatoEntrega, textoProducto, textoSaldo,
-} from '../utils/formato';
+import { colores, espacio, presionado, tipografia } from '../tema';
+import { estaAtrasado, etiquetaPedido, formatoDia, formatoHora, textoProducto, textoSaldo } from '../utils/formato';
+import EtiquetaEstado from './EtiquetaEstado';
 
 /** @typedef {import('../entidades/pedido').Pedido} Pedido */
 
-const COLORES_ESTADO = {
-  pendiente: { fondo: '#FCEBCB', texto: '#7A5A12' },
-  en_proceso: { fondo: '#F7E5E9', texto: '#8E3B4D' },
-  listo: { fondo: '#DCEFE0', texto: '#2E6B3F' },
-  entregado: { fondo: '#E8E4E2', texto: '#4F4440' },
-  cancelado: { fondo: '#E8E4E2', texto: '#4F4440' },
-};
-
 /**
- * Tarjeta de un pedido de la API.
- * @param {{ pedido: Pedido, ahora?: Date, alPresionar?: (pedido: Pedido) => void }} props
+ * Un pedido en la agenda: la hora de entrega a la izquierda y lo demás a la derecha.
+ * @param {{
+ *   pedido: Pedido,
+ *   ahora?: Date,
+ *   mostrarDia?: boolean,
+ *   alPresionar?: (pedido: Pedido) => void,
+ * }} props `mostrarDia` va en false si la lista ya separa los pedidos por día.
  */
-function TarjetaPedido({ pedido, ahora, alPresionar }) {
-  const colores = COLORES_ESTADO[pedido.estado] ?? COLORES_ESTADO.pendiente;
+function TarjetaPedido({ pedido, ahora, mostrarDia = true, alPresionar }) {
   const atrasado = estaAtrasado(pedido, ahora);
-  const estado = ETIQUETAS_ESTADO[pedido.estado] ?? pedido.estado;
-  const detalle = [pedido.especificaciones.relleno && `Relleno: ${pedido.especificaciones.relleno}`, pedido.especificaciones.diseno]
-    .filter(Boolean)
-    .join(' · ');
+  const entrega = new Date(pedido.fechaEntrega);
+  const { relleno, diseno } = pedido.especificaciones;
+  const detalle = [relleno && `Relleno: ${relleno}`, diseno].filter(Boolean).join(' · ');
 
   return (
     <Pressable
-      style={styles.tarjeta}
+      style={({ pressed }) => [styles.fila, pressed && presionado]}
       onPress={alPresionar ? () => alPresionar(pedido) : undefined}
       disabled={!alPresionar}
       accessibilityRole={alPresionar ? 'button' : undefined}
-      accessibilityLabel={`Pedido ${pedido.codigo} de ${pedido.cliente.nombreCompleto}, ${estado}${atrasado ? ', atrasado' : ''}`}
+      accessibilityLabel={etiquetaPedido(pedido, ahora)}
     >
-      <Text style={[styles.hora, atrasado && styles.atrasado]}>
-        {atrasado ? 'Atrasado · ' : ''}{formatoEntrega(pedido.fechaEntrega, ahora)} · {pedido.codigo}
-      </Text>
-      <Text style={styles.cliente}>{pedido.cliente.nombreCompleto}</Text>
-      <Text style={styles.producto}>{textoProducto(pedido)}</Text>
-      {detalle ? <Text style={styles.detalle} numberOfLines={2}>{detalle}</Text> : null}
-      <View style={styles.filaInferior}>
-        <View style={[styles.etiqueta, { backgroundColor: colores.fondo }]}>
-          <Text style={[styles.etiquetaTexto, { color: colores.texto }]}>{estado}</Text>
-        </View>
-        <Text style={styles.saldo}>{textoSaldo(pedido)}</Text>
+      <View style={styles.columnaHora}>
+        <Text style={[styles.hora, atrasado && styles.atrasado]} maxFontSizeMultiplier={1.2}>{formatoHora(entrega)}</Text>
+        {mostrarDia ? <Text style={styles.suave} maxFontSizeMultiplier={1.2}>{formatoDia(entrega, ahora)}</Text> : null}
       </View>
-      <Text style={styles.registro}>Registró {pedido.registradoPor.nombre}</Text>
+
+      <View style={styles.contenido}>
+        {atrasado ? <Text style={styles.avisoAtraso}>Atrasado · {formatoDia(entrega, ahora)}</Text> : null}
+        <Text style={styles.cliente} numberOfLines={2}>{pedido.cliente.nombreCompleto}</Text>
+        <Text style={styles.producto} numberOfLines={2}>{textoProducto(pedido)}</Text>
+        {detalle ? <Text style={styles.suave} numberOfLines={1}>{detalle}</Text> : null}
+        <View style={styles.pie}>
+          <EtiquetaEstado estado={pedido.estado} />
+          <Text style={[styles.saldo, pedido.estadoPago === 'pagado' && styles.pagado]}>{textoSaldo(pedido)}</Text>
+        </View>
+        <Text style={styles.suave} numberOfLines={1}>{pedido.codigo} · Registró {pedido.registradoPor.nombre}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -54,61 +52,58 @@ function TarjetaPedido({ pedido, ahora, alPresionar }) {
 export default memo(TarjetaPedido);
 
 const styles = StyleSheet.create({
-  tarjeta: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+  fila: {
+    flexDirection: 'row',
+    gap: espacio.m,
+    paddingVertical: espacio.l,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
+  },
+  columnaHora: {
+    width: 64,
   },
   hora: {
-    fontSize: 13,
-    color: '#7A6A64',
+    ...tipografia.seccion,
+    fontVariant: tipografia.monto.fontVariant,
+    color: colores.texto,
   },
   atrasado: {
-    color: '#B3261E',
-    fontWeight: '600',
+    color: colores.peligro,
+  },
+  avisoAtraso: {
+    ...tipografia.apoyoFuerte,
+    color: colores.peligro,
+  },
+  contenido: {
+    flex: 1,
+    minWidth: 0,
+    gap: espacio.xs,
   },
   cliente: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginTop: 8,
+    ...tipografia.seccion,
+    color: colores.texto,
   },
   producto: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginTop: 10,
+    ...tipografia.cuerpo,
+    color: colores.texto,
   },
-  detalle: {
-    fontSize: 15,
-    color: '#7A6A64',
-    marginTop: 6,
+  suave: {
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
-  filaInferior: {
+  pie: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    marginTop: 12,
-  },
-  etiqueta: {
-    borderRadius: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  etiquetaTexto: {
-    fontSize: 13,
+    justifyContent: 'space-between',
+    gap: espacio.s,
+    marginTop: espacio.xs,
   },
   saldo: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#8E3B4D',
+    ...tipografia.monto,
+    color: colores.acento,
   },
-  registro: {
-    fontSize: 13,
-    color: '#7A6A64',
-    marginTop: 12,
+  pagado: {
+    color: colores.exito,
   },
 });

@@ -1,14 +1,12 @@
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ALTO_TACTIL, AMPLIACION_MAXIMA, colores, espacio, presionado, radio, tipografia } from '../tema';
 
 /**
- * @param {{
- *   titulo: string,
- *   subtitulo?: string,
- *   compacto?: boolean,
- *   alCerrarSesion?: () => void,
- * }} props
+ * Título de una pestaña, con el logo y la salida de la cuenta.
+ * @param {{ titulo: string, subtitulo?: string, alCerrarSesion?: () => void }} props
  */
-export default function Encabezado({ titulo, subtitulo, compacto = false, alCerrarSesion }) {
+export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
   const confirmarCierre = () => {
     if (Platform.OS === 'web') {
       alCerrarSesion?.();
@@ -21,30 +19,24 @@ export default function Encabezado({ titulo, subtitulo, compacto = false, alCerr
   };
 
   return (
-    <View style={[styles.fila, compacto && styles.filaCompacta]}>
-      <Image
-        source={require('../../assets/logorepo.png')}
-        style={[styles.logo, compacto && styles.logoCompacto]}
-        accessibilityLabel="Dulce Juliano"
-      />
+    <View style={styles.fila}>
+      <Image source={require('../../assets/logorepo.png')} style={styles.logo} accessibilityLabel="Dulce Juliano" />
       <View style={styles.textos}>
-        <Text accessibilityRole="header" style={[styles.titulo, compacto && styles.tituloCompacto]}>
+        <Text accessibilityRole="header" style={styles.titulo} numberOfLines={2} maxFontSizeMultiplier={AMPLIACION_MAXIMA}>
           {titulo}
         </Text>
-        {subtitulo ? (
-          <Text style={[styles.subtitulo, compacto && styles.subtituloCompacto]}>{subtitulo}</Text>
-        ) : null}
+        {subtitulo ? <Text style={styles.subtitulo}>{subtitulo}</Text> : null}
       </View>
-      <Pressable
-        onPress={confirmarCierre}
-        disabled={!alCerrarSesion}
-        accessibilityRole="button"
-        accessibilityLabel="Cerrar sesión"
-        hitSlop={4}
-        style={[styles.avatar, compacto && styles.avatarCompacto]}
-      >
-        <Text style={[styles.avatarTexto, compacto && styles.avatarTextoCompacto]}>EI</Text>
-      </Pressable>
+      {alCerrarSesion ? (
+        <Pressable
+          onPress={confirmarCierre}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar sesión"
+          style={({ pressed }) => [styles.salir, pressed && presionado]}
+        >
+          <Ionicons name="log-out-outline" size={24} color={colores.textoSuave} accessible={false} aria-hidden />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -53,73 +45,32 @@ const styles = StyleSheet.create({
   fila: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    gap: espacio.m,
+    paddingVertical: espacio.l,
   },
   logo: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: radio.pildora,
   },
   textos: {
     flex: 1,
     minWidth: 0,
-    marginLeft: 12,
   },
   titulo: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3B2A25',
+    ...tipografia.titular,
+    color: colores.texto,
   },
   subtitulo: {
-    fontSize: 13,
-    color: '#7A6A64',
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#F7E5E9',
+  salir: {
+    width: ALTO_TACTIL,
+    height: ALTO_TACTIL,
+    // El ícono queda alineado con el margen derecho aunque el área táctil sea mayor.
+    marginRight: -espacio.m,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarTexto: {
-    fontSize: 14,
-    color: '#8E3B4D',
-  },
-  filaCompacta: {
-    minHeight: 68,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    marginBottom: 0,
-  },
-  logoCompacto: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    flexShrink: 0,
-  },
-  tituloCompacto: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: 16,
-    lineHeight: 24,
-    color: '#38271F',
-  },
-  subtituloCompacto: {
-    fontFamily: 'Manrope_400Regular',
-    fontSize: 11,
-    lineHeight: 16,
-    color: '#7C6B60',
-  },
-  avatarCompacto: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F9E8EC',
-    flexShrink: 0,
-  },
-  avatarTextoCompacto: {
-    fontFamily: 'Manrope_600SemiBold',
-    fontSize: 12,
-    color: '#933F57',
   },
 });

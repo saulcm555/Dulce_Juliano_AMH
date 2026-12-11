@@ -57,6 +57,17 @@ describe('validarPedido', () => {
     }), ahora)).toEqual({});
   });
 
+  test('la ubicación y la descripción del cliente nuevo son opcionales, con un máximo', () => {
+    const errores = validarPedido(completo({
+      cliente: null, clienteEsNuevo: true, nombreClienteNuevo: 'Ana Ruiz', telefonoClienteNuevo: '0991234567',
+      ubicacionClienteNuevo: 'a'.repeat(201), descripcionClienteNuevo: 'a'.repeat(501),
+    }), ahora);
+    expect(errores).toEqual({
+      'cliente.ubicacion': 'Debe tener como máximo 200 caracteres.',
+      'cliente.notas': 'Debe tener como máximo 500 caracteres.',
+    });
+  });
+
   test.each([['0'], ['1001'], ['2,5'], ['diez']])('porciones %p no es válido', (porciones) => {
     expect(validarPedido(completo({ porciones }), ahora).porciones).toMatch(/entero entre 1 y 1000/);
   });
@@ -114,6 +125,16 @@ describe('armarDatosPedido', () => {
     }));
     expect(datos.clienteNuevo).toEqual({ nombreCompleto: 'Ana Ruiz', telefono: '0991234567' });
     expect(datos.pedido.clienteId).toBeNull();
+  });
+
+  test('envía la ubicación y la descripción del cliente nuevo si se escribieron', () => {
+    const { clienteNuevo } = armarDatosPedido(completo({
+      cliente: null, clienteEsNuevo: true, nombreClienteNuevo: 'Ana Ruiz', telefonoClienteNuevo: '0991234567',
+      ubicacionClienteNuevo: ' Av.  Manabí ', descripcionClienteNuevo: ' Clienta\nfrecuente ',
+    }));
+    expect(clienteNuevo).toEqual({
+      nombreCompleto: 'Ana Ruiz', telefono: '0991234567', ubicacion: 'Av. Manabí', notas: 'Clienta\nfrecuente',
+    });
   });
 });
 

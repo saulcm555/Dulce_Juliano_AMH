@@ -44,7 +44,7 @@ describe('base de datos', () => {
     db.close();
   });
 
-  it('migra una base versión 2 con pagos sin perderlos', () => {
+  it('migra una base versión 2 con clientes y pagos sin perderlos', () => {
     const carpeta = mkdtempSync(path.join(tmpdir(), 'dulce-juliano-db-'));
     const archivo = path.join(carpeta, 'v2.sqlite');
     try {
@@ -59,6 +59,8 @@ describe('base de datos', () => {
       assert.equal(pago.monto_centavos, 500);
       assert.equal(pago.notas, 'nota');
       assert.deepEqual([pago.anulado_en, pago.anulado_por, pago.motivo_anulacion], [null, null, null]);
+      const cliente = db.prepare('SELECT nombre_completo, ubicacion FROM clientes').get();
+      assert.deepEqual([cliente.nombre_completo, cliente.ubicacion], ['A', null]);
       db.close();
     } finally {
       rmSync(carpeta, { recursive: true, force: true });

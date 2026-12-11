@@ -5,7 +5,7 @@ const ACTIVOS_SQL = ESTADOS_ACTIVOS.map((estado) => `'${estado}'`).join(', ');
 
 // El resumen evita que la app pida todos los pedidos solo para mostrar "1 pedido activo".
 const COLUMNAS = `
-  c.id, c.nombre_completo, c.telefono, c.notas, c.creado_en, c.actualizado_en,
+  c.id, c.nombre_completo, c.telefono, c.ubicacion, c.notas, c.creado_en, c.actualizado_en,
   (SELECT count(*) FROM pedidos p WHERE p.cliente_id = c.id AND p.estado IN (${ACTIVOS_SQL})) AS pedidos_activos,
   (SELECT max(p.fecha_entrega) FROM pedidos p WHERE p.cliente_id = c.id) AS ultima_entrega`;
 
@@ -20,10 +20,11 @@ export function crearRepositorioClientes(db) {
     porId: db.prepare(`SELECT ${COLUMNAS} FROM clientes c WHERE c.id = ?`),
     idPorTelefono: db.prepare('SELECT id FROM clientes WHERE telefono = ?'),
     insertar: db.prepare(`INSERT INTO clientes
-      (nombre_completo, nombre_busqueda, telefono, notas, creado_por, creado_en, actualizado_en)
-      VALUES (:nombreCompleto, :nombreBusqueda, :telefono, :notas, :creadoPor, :ahora, :ahora)`),
+      (nombre_completo, nombre_busqueda, telefono, ubicacion, notas, creado_por, creado_en, actualizado_en)
+      VALUES (:nombreCompleto, :nombreBusqueda, :telefono, :ubicacion, :notas, :creadoPor, :ahora, :ahora)`),
     actualizar: db.prepare(`UPDATE clientes SET nombre_completo = :nombreCompleto,
-      nombre_busqueda = :nombreBusqueda, telefono = :telefono, notas = :notas, actualizado_en = :ahora
+      nombre_busqueda = :nombreBusqueda, telefono = :telefono, ubicacion = :ubicacion, notas = :notas,
+      actualizado_en = :ahora
       WHERE id = :id`),
     eliminar: db.prepare('DELETE FROM clientes WHERE id = ?'),
     contarPedidos: db.prepare('SELECT count(*) AS total FROM pedidos WHERE cliente_id = ?'),

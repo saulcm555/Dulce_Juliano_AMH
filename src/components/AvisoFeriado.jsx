@@ -1,15 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useFeriados } from '../hooks/useFeriados';
+import { colores, espacio, radio, tipografia } from '../tema';
 import { claveDelDia } from '../utils/formato';
 import { contenidoFeriado } from '../utils/feriados';
 import EstadoLista from './EstadoLista';
 
-/** @param {{ fecha: Date | null }} props */
-export default function AvisoFeriado({ fecha }) {
+/**
+ * @param {{ fecha: Date | null, soloCoincidencias?: boolean }} props Con `soloCoincidencias` no
+ * muestra nada salvo que la fecha caiga en feriado.
+ */
+export default function AvisoFeriado({ fecha, soloCoincidencias = false }) {
   const valida = fecha instanceof Date && !Number.isNaN(fecha.getTime());
   const consulta = useFeriados(valida ? fecha.getFullYear() : null);
   if (!valida) return null;
   const coinciden = consulta.datos?.filter((feriado) => feriado.fecha === claveDelDia(fecha)) ?? [];
+  if (soloCoincidencias && !coinciden.length) return null;
   return (
     <View style={styles.contenedor}>
       {consulta.estado === 'cargando' || consulta.estado === 'error' ? (
@@ -30,8 +35,8 @@ export default function AvisoFeriado({ fecha }) {
 }
 
 const styles = StyleSheet.create({
-  contenedor: { marginTop: 12 },
-  aviso: { backgroundColor: '#FCEBCB', borderRadius: 12, padding: 12, gap: 6 },
-  titulo: { fontSize: 15, fontWeight: '600', color: '#7A5A12' },
-  texto: { fontSize: 14, lineHeight: 21, color: '#51423D' },
+  contenedor: { gap: espacio.s, paddingBottom: espacio.l },
+  aviso: { backgroundColor: colores.avisoSuave, borderRadius: radio.m, padding: espacio.l, gap: espacio.xs },
+  titulo: { ...tipografia.cuerpoFuerte, color: colores.aviso },
+  texto: { ...tipografia.apoyo, color: colores.texto },
 });

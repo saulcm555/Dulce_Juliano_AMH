@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globa
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
+import { isRunningInExpoGo } from 'expo';
 import { Alert, Platform } from 'react-native';
 import NuevoPedidoModal, { mensajeGuardado } from '../src/components/NuevoPedidoModal';
 import RegistroPedido from '../src/components/RegistroPedido';
@@ -12,6 +13,7 @@ import { crearCliente, listarClientes } from '../src/servicios/clientes';
 import { crearPedido, subirImagen } from '../src/servicios/pedidos';
 import { consultarFeriados } from '../src/servicios/feriados';
 
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), isRunningInExpoGo: jest.fn() }));
 jest.mock('../src/servicios/feriados', () => ({ consultarFeriados: jest.fn() }));
 
 /** Día (10 de mayo de 2099) y hora (15:30) que "elige" el selector nativo simulado. */
@@ -62,6 +64,7 @@ const cliente = { id: 4, nombreCompleto: 'María Zambrano', telefono: '099123421
 beforeEach(() => {
   jest.clearAllMocks();
   consultarFeriados.mockResolvedValue([]);
+  isRunningInExpoGo.mockReturnValue(false);
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   listarClientes.mockResolvedValue({ datos: [cliente], paginacion: { pagina: 1, limite: 5, total: 1 } });
@@ -86,18 +89,37 @@ function abrir(props = {}) {
   );
 }
 
-/** Llena los campos obligatorios con un cliente existente y una entrega el 10 de mayo de 2099 a las 15:30. */
-async function llenarFormulario({ abono } = {}) {
-  await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
+const continuar = () => fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+const abrirPaso = (titulo) => fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Paso \\d: ${titulo}`) }));
+
+/** Producto, entrega y pago; deja el formulario listo para guardar. */
+async function llenarDesdeProducto({ abono, metodo, conFoto } = {}) {
   await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
   await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
   await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
-  await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
-  await fireEvent.press(screen.getByLabelText('Selector nativo date'));
-  await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
-  await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+  if (conFoto) await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+  await continuar();
+  if (Platform.OS === 'web') {
+    await fireEvent.changeText(screen.getByLabelText('Fecha de entrega, año-mes-día'), '2099-05-10');
+    await fireEvent.changeText(screen.getByLabelText('Hora de entrega, horas y minutos'), '15:30');
+  } else {
+    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
+    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
+  }
+  await continuar();
   await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
   if (abono) await fireEvent.changeText(screen.getByLabelText('Abono inicial (opcional)'), abono);
+  if (metodo) await fireEvent.press(screen.getByRole('radio', { name: metodo }));
+  await continuar();
+}
+
+/** Llena los campos obligatorios con un cliente existente y una entrega el 10 de mayo de 2099 a las 15:30. */
+async function llenarFormulario(opciones) {
+  await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
+  await continuar();
+  await llenarDesdeProducto(opciones);
 }
 
 const pedidoEsperado = {
@@ -111,30 +133,81 @@ const pedidoEsperado = {
 };
 
 describe('formulario', () => {
-  test('no envía nada si faltan datos y marca cada campo', async () => {
+  test('empieza en Cliente y no deja avanzar sin completarlo', async () => {
+    await abrir();
+    await screen.findByLabelText('Elegir a María Zambrano');
+    expect(screen.getByRole('button', { name: /^Paso 2: Producto/ })).toBeDisabled();
+    expect(screen.queryByLabelText('Sabor')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar pedido' })).toBeNull();
+
+    await continuar();
+
+    expect(screen.getByText('Elige un cliente o registra uno nuevo.')).toBeTruthy();
+    expect(screen.queryByLabelText('Sabor')).toBeNull();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test('al completar un paso lo cierra con un resumen y abre el siguiente', async () => {
+    await abrir();
+    await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
+    await continuar();
+
+    expect(screen.getByRole('button', { name: 'Paso 1: Cliente. Completo. María Zambrano' })).toBeCollapsed();
+    expect(screen.getByRole('button', { name: /^Paso 2: Producto/ })).toBeExpanded();
+
+    await continuar();
+    expect(screen.getByText('Describe el diseño o la decoración.')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Flores');
+    expect(screen.queryByText('Describe el diseño o la decoración.')).toBeNull();
+  });
+
+  test('se puede volver a un paso anterior sin perder lo escrito', async () => {
+    await abrir();
+    await llenarFormulario({ abono: '15' });
+    await abrirPaso('Producto');
+    expect(screen.getByLabelText('Sabor').props.value).toBe('Chocolate');
+    await abrirPaso('Producto');
+    expect(screen.queryByLabelText('Sabor')).toBeNull();
+    expect(screen.getByText('Pastel · Chocolate · 20 porciones')).toBeTruthy();
+    expect(screen.getByText('$35,00 · saldo $20,00')).toBeTruthy();
+  });
+
+  test('la referencia va en Producto y el comprobante, solo, en el último paso', async () => {
+    await abrir();
+    await llenarFormulario({ conFoto: true });
+    expect(screen.getByText('Pastel · Chocolate · 20 porciones · con foto')).toBeTruthy();
+    await abrirPaso('Comprobante');
+    expect(screen.getByLabelText('Elegir de galería: Comprobante de pago')).toBeTruthy();
+    expect(screen.queryByLabelText('Elegir de galería: Referencia del pastel')).toBeNull();
+    await abrirPaso('Producto');
+    expect(screen.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
+  });
+
+  test('si después se borra un dato no guarda: abre ese paso y lo marca', async () => {
     const guardar = jest.fn();
     await abrir({ alGuardar: guardar });
-    await screen.findByLabelText('Elegir a María Zambrano');
+    await llenarFormulario();
+    await abrirPaso('Producto');
+    await fireEvent.changeText(screen.getByLabelText('Sabor'), '');
+    await abrirPaso('Pago');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
     expect(guardar).not.toHaveBeenCalled();
     expect(Alert.alert).toHaveBeenCalledWith('Revisa el pedido', expect.stringContaining('campos marcados'));
-    expect(screen.getByText('Elige un cliente o registra uno nuevo.')).toBeTruthy();
-    expect(screen.getByText('Describe el diseño o la decoración.')).toBeTruthy();
-    expect(screen.getByText('Elige la fecha y la hora de entrega.')).toBeTruthy();
-
-    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Flores');
-    expect(screen.queryByText('Describe el diseño o la decoración.')).toBeNull();
+    expect(screen.getByLabelText('Sabor')).toBeTruthy();
+    expect(screen.getByText('Es obligatorio.')).toBeTruthy();
   });
 
   test('el selector une el día y la hora elegidos', async () => {
     await abrir();
-    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
+    await llenarFormulario();
+    await abrirPaso('Entrega');
+    await fireEvent.press(screen.getByLabelText(/^Fecha de entrega: /));
     await fireEvent.press(screen.getByLabelText('Selector nativo date'));
     expect(screen.getByLabelText(/^Fecha de entrega: \S+ 10 may 2099$/)).toBeTruthy();
     expect(screen.queryByLabelText('Selector nativo date')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
+    await fireEvent.press(screen.getByLabelText(/^Hora de entrega: /));
     await fireEvent.press(screen.getByLabelText('Selector nativo time'));
     expect(screen.getByLabelText('Hora de entrega: 15:30')).toBeTruthy();
     expect(screen.getByLabelText(/^Fecha de entrega: \S+ 10 may 2099$/)).toBeTruthy();
@@ -146,6 +219,7 @@ describe('formulario', () => {
     await llenarFormulario({ abono: '15,50' });
     expect(screen.getByText('Saldo pendiente: $19,50')).toBeTruthy();
 
+    await abrirPaso('Pago');
     await fireEvent.changeText(screen.getByLabelText('Abono inicial (opcional)'), '40');
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
     expect(screen.getByText('El abono no puede superar el costo total.')).toBeTruthy();
@@ -169,6 +243,7 @@ describe('guardado', () => {
     const guardar = jest.fn().mockResolvedValue({ status: 201 });
     await abrir({ alGuardar: guardar });
     await llenarFormulario();
+    await abrirPaso('Entrega');
     expect(await screen.findByText(/La fecha no pudo verificarse/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
     expect(guardar).toHaveBeenCalledTimes(1);
@@ -177,9 +252,7 @@ describe('guardado', () => {
   test('entrega a alGuardar el pedido con anticipo, el cliente y las imágenes', async () => {
     const guardar = jest.fn().mockResolvedValue({ status: 201 });
     await abrir({ alGuardar: guardar });
-    await llenarFormulario({ abono: '15' });
-    await fireEvent.press(screen.getByRole('radio', { name: 'Transferencia' }));
-    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+    await llenarFormulario({ abono: '15', metodo: 'Transferencia', conFoto: true });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
@@ -197,19 +270,17 @@ describe('guardado', () => {
     await fireEvent.press(await screen.findByLabelText('Registrar cliente nuevo'));
     await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'Ana Ruiz');
     await fireEvent.changeText(screen.getByLabelText('Teléfono del cliente nuevo'), '099 123 4567');
-    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
-    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
-    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
-    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
-    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
-    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
-    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
-    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+    await fireEvent.changeText(screen.getByLabelText('Ubicación del cliente nuevo'), 'Av. Manabí');
+    await fireEvent.changeText(screen.getByLabelText('Descripción del cliente nuevo'), 'Clienta frecuente');
+    await continuar();
+    await llenarDesdeProducto();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
     expect(guardar).toHaveBeenCalledWith(expect.objectContaining({
-      clienteNuevo: { nombreCompleto: 'Ana Ruiz', telefono: '0991234567' },
+      clienteNuevo: {
+        nombreCompleto: 'Ana Ruiz', telefono: '0991234567', ubicacion: 'Av. Manabí', notas: 'Clienta frecuente',
+      },
       pedido: { ...pedidoEsperado, clienteId: null },
     }), expect.anything());
   });
@@ -225,6 +296,7 @@ describe('guardado', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
     expect(screen.getByText('La fecha de entrega debe ser posterior al momento actual.')).toBeTruthy();
+    await abrirPaso('Pago');
     expect(screen.getByText('Debe ser mayor que 0.')).toBeTruthy();
     expect(Alert.alert).toHaveBeenLastCalledWith('No se pudo guardar el pedido', expect.stringContaining('campos marcados'));
     expect(screen.getByRole('button', { name: 'Guardar pedido' })).toBeEnabled();
@@ -233,14 +305,14 @@ describe('guardado', () => {
   test('un guardado fallido conserva los datos y los adjuntos para intentarlo de nuevo', async () => {
     const guardar = jest.fn().mockResolvedValue({ status: 500 });
     await abrir({ alGuardar: guardar });
-    await llenarFormulario();
-    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+    await llenarFormulario({ conFoto: true });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'No se pudo guardar el pedido', expect.stringContaining('El servidor no confirmó')
     );
+    await abrirPaso('Producto');
     expect(screen.getByLabelText('Vista previa: Referencia del pastel')).toBeTruthy();
     expect(screen.getByLabelText('Sabor').props.value).toBe('Chocolate');
     expect(screen.getByRole('button', { name: 'Guardar pedido' })).toBeEnabled();
@@ -254,6 +326,7 @@ describe('guardado', () => {
     const cerrar = jest.fn();
     const vista = await abrir({ alCerrar: cerrar, alGuardar: guardar });
     await llenarFormulario();
+    await abrirPaso('Producto');
     const usuario = userEvent.setup();
 
     await usuario.press(screen.getByRole('button', { name: 'Guardar pedido' }));
@@ -303,14 +376,8 @@ describe('guardado real', () => {
     await fireEvent.press(await screen.findByLabelText('Registrar cliente nuevo'));
     await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'Ana Ruiz');
     await fireEvent.changeText(screen.getByLabelText('Teléfono del cliente nuevo'), '0991234567');
-    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
-    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
-    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
-    await fireEvent.press(screen.getByLabelText('Fecha de entrega: Elegir fecha'));
-    await fireEvent.press(screen.getByLabelText('Selector nativo date'));
-    await fireEvent.press(screen.getByLabelText('Hora de entrega: 10:00'));
-    await fireEvent.press(screen.getByLabelText('Selector nativo time'));
-    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+    await continuar();
+    await llenarDesdeProducto();
   }
 
   test('RegistroPedido crea el pedido en la API, sube la imagen y muestra el código', async () => {
@@ -321,8 +388,7 @@ describe('guardado real', () => {
         <RegistroPedido alCerrar={jest.fn()} />
       </NegocioProvider>
     );
-    await llenarFormulario({ abono: '15' });
-    await fireEvent.press(screen.getByLabelText('Elegir de galería: Referencia del pastel'));
+    await llenarFormulario({ abono: '15', conFoto: true });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
@@ -364,6 +430,7 @@ describe('guardado real', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
     expect(Alert.alert).toHaveBeenLastCalledWith('No se pudo guardar el pedido', expect.stringContaining('No pudimos conectar'));
+    await abrirPaso('Cliente');
     expect(screen.getByLabelText('Cambiar cliente')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
@@ -390,12 +457,8 @@ describe('selector de fecha en web', () => {
     const guardar = jest.fn().mockResolvedValue({ status: 201 });
     await abrir({ alGuardar: guardar });
     await fireEvent.press(await screen.findByLabelText('Elegir a María Zambrano'));
-    await fireEvent.changeText(screen.getByLabelText('Sabor'), 'Chocolate');
-    await fireEvent.changeText(screen.getByLabelText('Porciones'), '20');
-    await fireEvent.changeText(screen.getByLabelText('Diseño o decoración'), 'Crema rosa');
-    await fireEvent.changeText(screen.getByLabelText('Fecha de entrega, año-mes-día'), '2099-05-10');
-    await fireEvent.changeText(screen.getByLabelText('Hora de entrega, horas y minutos'), '15:30');
-    await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+    await continuar();
+    await llenarDesdeProducto();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
@@ -407,7 +470,7 @@ describe('notificaciones push', () => {
   test('el botón de Saul sigue generando el token con el canal compartido', async () => {
     const vista = await render(<NotificacionesPush />);
 
-    await fireEvent.press(vista.getByText('Generar Token'));
+    await fireEvent.press(vista.getByText('Generar token'));
 
     expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
     expect(Notifications.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: 'proyecto-prueba' });
@@ -416,11 +479,44 @@ describe('notificaciones push', () => {
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
+  test('en Expo Go para Android explica que se necesita el APK, sin tocar las notificaciones', async () => {
+    isRunningInExpoGo.mockReturnValue(true);
+    const errorConsola = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const vista = await render(<NotificacionesPush />);
+
+    await fireEvent.press(vista.getByText('Generar token'));
+
+    expect(vista.getByText(/Expo Go no permite generar el token en Android/)).toBeTruthy();
+    expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
+    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(errorConsola).not.toHaveBeenCalled();
+  });
+
+  test('el botón de notificación local envía un aviso y dice cómo terminó', async () => {
+    const vista = await render(<NotificacionesPush />);
+
+    await fireEvent.press(vista.getByRole('button', { name: 'Enviar notificación local' }));
+
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(await vista.findByText(/Aviso enviado/)).toBeTruthy();
+  });
+
+  test('si el aviso local falla, lo dice y permite reintentar', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Notifications.scheduleNotificationAsync.mockRejectedValue(new Error('sin servicio'));
+    const vista = await render(<NotificacionesPush />);
+
+    await fireEvent.press(vista.getByRole('button', { name: 'Enviar notificación local' }));
+
+    expect(await vista.findByText(/No se pudo mostrar el aviso/)).toBeTruthy();
+    expect(vista.getByRole('button', { name: 'Enviar notificación local' })).toBeEnabled();
+  });
+
   test('en web el panel no intenta generar un token nativo', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     const vista = await render(<NotificacionesPush />);
 
-    await fireEvent.press(vista.getByText('Generar Token'));
+    await fireEvent.press(vista.getByText('Generar token'));
 
     expect(vista.getByText('La generación de tokens está disponible en Android y iOS.')).toBeTruthy();
     expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();

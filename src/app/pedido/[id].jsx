@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import DetallePedidoScreen from '../../screens/admin/DetallePedidoScreen';
+import { colores, espacio, tipografia } from '../../tema';
 
 /** Ruta /pedido/{id}: detalle de un pedido. Solo existe con sesión (ver _layout.jsx). */
 export default function RutaDetallePedido() {
@@ -23,6 +24,6 @@ export default function RutaDetallePedido() {
 }
 
 const styles = StyleSheet.create({
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#FDF8F5' },
-  texto: { fontSize: 15, color: '#7A6A64', textAlign: 'center' },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: espacio.xl, backgroundColor: colores.fondo },
+  texto: { ...tipografia.cuerpo, color: colores.textoSuave, textAlign: 'center' },
 });

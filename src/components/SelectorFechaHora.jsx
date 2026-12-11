@@ -1,11 +1,11 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ALTO_TACTIL, colores, espacio, inactivo, presionado, radio, tipografia } from '../tema';
 import { conDia, conHora, leerFechaHora } from '../utils/formularioPedido';
 import { claveDelDia, formatoDia, formatoHora } from '../utils/formato';
-import InputTexto from './InputTexto';
-
-const COLOR = '#8E3B4D';
+import Boton from './Boton';
+import Campo from './Campo';
 
 /**
  * Fecha y hora de entrega.
@@ -65,7 +65,7 @@ function FechaHoraNativa({ valor, alCambiar, minimo, deshabilitado }) {
             minimumDate={abierto === 'fecha' && minimo ? minimo : undefined}
             onValueChange={(_evento, elegido) => elegir(elegido)}
             onDismiss={() => setAbierto(null)}
-            accentColor={COLOR}
+            accentColor={colores.acento}
             locale="es_EC"
             is24Hour
             presentation="dialog"
@@ -73,17 +73,15 @@ function FechaHoraNativa({ valor, alCambiar, minimo, deshabilitado }) {
             negativeButton={{ label: 'Cancelar' }}
           />
           {esAndroid ? null : (
-            <Pressable
-              onPress={() => {
+            <Boton
+              texto="Listo"
+              variante="texto"
+              estilo={styles.listo}
+              alPresionar={() => {
                 if (!valor) alCambiar(inicial);
                 setAbierto(null);
               }}
-              accessibilityRole="button"
-              accessibilityLabel="Listo"
-              style={styles.listo}
-            >
-              <Text style={styles.textoListo}>Listo</Text>
-            </Pressable>
+            />
           )}
         </View>
       ) : null}
@@ -102,7 +100,7 @@ function BotonSelector({ etiqueta, texto, activo, deshabilitado, alPresionar }) 
       accessibilityRole="button"
       accessibilityLabel={`${etiqueta}: ${texto}`}
       accessibilityState={{ expanded: activo, disabled: deshabilitado }}
-      style={[styles.boton, activo && styles.botonActivo, deshabilitado && styles.deshabilitado]}
+      style={({ pressed }) => [styles.boton, activo && styles.botonActivo, pressed && presionado, deshabilitado && inactivo]}
     >
       <Text style={styles.etiqueta}>{etiqueta}</Text>
       <Text style={styles.valor}>{texto}</Text>
@@ -125,8 +123,8 @@ function FechaHoraEscrita({ valor, alCambiar, deshabilitado }) {
   return (
     <View style={styles.fila}>
       <View style={styles.columna}>
-        <Text style={styles.etiqueta}>Fecha (AAAA-MM-DD)</Text>
-        <InputTexto
+        <Campo
+          etiqueta="Fecha (AAAA-MM-DD)"
           placeholder="2027-01-10"
           valor={dia}
           alCambiar={(texto) => actualizar(texto, hora)}
@@ -135,8 +133,8 @@ function FechaHoraEscrita({ valor, alCambiar, deshabilitado }) {
         />
       </View>
       <View style={styles.columna}>
-        <Text style={styles.etiqueta}>Hora (HH:MM)</Text>
-        <InputTexto
+        <Campo
+          etiqueta="Hora (HH:MM)"
           placeholder="14:30"
           valor={hora}
           alCambiar={(texto) => actualizar(dia, texto)}
@@ -151,56 +149,44 @@ function FechaHoraEscrita({ valor, alCambiar, deshabilitado }) {
 const styles = StyleSheet.create({
   fila: {
     flexDirection: 'row',
-    gap: 10,
+    gap: espacio.m,
   },
   columna: {
     flex: 1,
   },
   boton: {
     flex: 1,
-    minHeight: 56,
-    backgroundColor: '#FFFFFF',
+    minHeight: ALTO_TACTIL + espacio.l,
+    backgroundColor: colores.superficie,
     borderWidth: 1,
-    borderColor: '#E0D6D1',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderColor: colores.bordeCampo,
+    borderRadius: radio.m,
+    paddingHorizontal: espacio.l,
+    paddingVertical: espacio.s,
     justifyContent: 'center',
   },
   botonActivo: {
-    borderColor: COLOR,
-    backgroundColor: '#F7E5E9',
-  },
-  deshabilitado: {
-    opacity: 0.5,
+    borderColor: colores.acento,
+    backgroundColor: colores.acentoSuave,
   },
   etiqueta: {
-    fontSize: 12,
-    color: '#7A6A64',
-    marginBottom: 4,
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
   valor: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#3B2A25',
+    ...tipografia.cuerpoFuerte,
+    color: colores.texto,
   },
   panel: {
-    marginTop: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    marginTop: espacio.m,
+    backgroundColor: colores.superficie,
+    borderRadius: radio.m,
     borderWidth: 1,
-    borderColor: '#E8D9D3',
-    padding: 8,
+    borderColor: colores.borde,
+    padding: espacio.s,
   },
   listo: {
     alignSelf: 'flex-end',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  textoListo: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLOR,
+    paddingHorizontal: espacio.l,
   },
 });

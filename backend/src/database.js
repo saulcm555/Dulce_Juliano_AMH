@@ -96,6 +96,7 @@ export const MIGRACIONES = [
          THEN RAISE(ABORT, 'No se anulan pagos de un pedido entregado o cancelado.')
      END;
    END;`,
+  'ALTER TABLE clientes ADD COLUMN ubicacion TEXT;',
 ];
 
 export function openDatabase(filename) {

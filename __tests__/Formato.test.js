@@ -1,7 +1,8 @@
 import { describe, expect, test } from '@jest/globals';
 import { filtrosDePestana } from '../src/utils/filtrosPedidos';
 import {
-  claveDelDia, contar, estaAtrasado, fechaDeClave, formatoDia, formatoDinero, formatoEntrega, inicioDelDiaSiguiente,
+  claveDelDia, conMayuscula, contar, estaAtrasado, etiquetaPedido, fechaDeClave, formatoDia, formatoDinero, formatoEntrega,
+  formatoFechaLarga, inicioDelDiaSiguiente,
   textoProducto, textoSaldo,
 } from '../src/utils/formato';
 
@@ -19,6 +20,22 @@ describe('formatoDinero', () => {
 
 describe('fechas locales', () => {
   const ahora = new Date(2027, 0, 10, 9, 30);
+
+  test('escribe la fecha completa para el saludo de Hoy', () => {
+    expect(formatoFechaLarga(ahora)).toBe('Domingo 10 de enero');
+    expect(formatoFechaLarga(new Date(2026, 11, 2))).toBe('Miércoles 2 de diciembre');
+  });
+
+  test('pone en mayúscula solo la primera letra', () => {
+    expect(conMayuscula('sáb 12 dic')).toBe('Sáb 12 dic');
+    expect(conMayuscula('')).toBe('');
+  });
+
+  test('el lector de pantalla escucha cuándo se entrega un pedido y si está atrasado', () => {
+    const datos = { codigo: 'DJ-1001', cliente: { nombreCompleto: 'Ana Ruiz' }, fechaEntrega: new Date(2027, 0, 10, 9).toISOString() };
+    expect(etiquetaPedido(pedido(datos), ahora)).toBe('Pedido DJ-1001 de Ana Ruiz, 09:00 · Hoy, Pendiente, atrasado');
+    expect(etiquetaPedido(pedido({ ...datos, estado: 'entregado' }), ahora)).toBe('Pedido DJ-1001 de Ana Ruiz, 09:00 · Hoy, Entregado');
+  });
 
   test('nombra los días cercanos y escribe los demás', () => {
     expect(formatoDia(new Date(2027, 0, 10, 23, 59), ahora)).toBe('Hoy');

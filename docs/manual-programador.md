@@ -32,7 +32,7 @@ flowchart TD
   C --> S
   S --> A["Cliente HTTP<br/>src/servicios/api.js"]
   A --> API[("API REST<br/>backend/")]
-  S --> AS[("AsyncStorage<br/>caché y solicitudes")]
+  S --> AS[("AsyncStorage<br/>caché")]
   S --> SS[("SecureStore<br/>token")]
 ```
 
@@ -40,6 +40,7 @@ flowchart TD
 | --- | --- | --- |
 | `src/app/` | Solo rutas de Expo Router. Cada archivo es una pantalla; `_layout.jsx` define el navegador. | `_layout.jsx`, `login.jsx`, `index.jsx` |
 | `src/screens/` | Pantallas completas. Leen datos con hooks y no conocen URLs. | `admin/PedidosScreens.jsx` |
+| `src/tema.js` | Colores, letras, espacios y radios. Las decisiones están en [`MOBILE-DESIGN.md`](../MOBILE-DESIGN.md). | `colores`, `tipografia` |
 | `src/components/` | Piezas de interfaz reutilizables. | `TarjetaPedido`, `EstadoLista`, `NuevoPedidoModal` |
 | `src/hooks/` | Consultas a la API con sus estados (carga, error, vacío). | `useConsulta`, `usePedidos` |
 | `src/contexto/` | Estado compartido entre pantallas. | `AccesoLocal` (sesión), `NegocioContext` |
@@ -52,7 +53,7 @@ flowchart TD
 
 1. `index.js` carga `expo-router/entry`.
 2. [`src/app/_layout.jsx`](../src/app/_layout.jsx) envuelve todo en `AccesoLocal` y `NegocioProvider`, y protege las rutas con `Stack.Protected`: sin sesión solo existe `login`; con sesión, `index` (Hoy), `publicaciones` y `pedido/[id]`. `NegocioProvider` está aquí, y no en App.js, para que el detalle de un pedido y las listas compartan el aviso de cambios.
-3. [`src/app/index.jsx`](../src/app/index.jsx) muestra [`App.js`](../App.js), que cambia entre las pestañas del menú inferior (Hoy, Pedidos, Clientes, Finanzas, Solicitudes, Notificaciones). También abre el registro de pedidos (`RegistroPedido`).
+3. [`src/app/index.jsx`](../src/app/index.jsx) muestra [`App.js`](../App.js), que cambia entre las pestañas del menú inferior (Hoy, Pedidos, Clientes, Finanzas, Notificaciones). También abre el registro de pedidos (`RegistroPedido`).
 4. Al tocar un pedido en Inicio o Pedidos, App.js hace `router.push('/pedido/{id}')`. La ruta [`src/app/pedido/[id].jsx`](../src/app/pedido/%5Bid%5D.jsx) muestra [`DetallePedidoScreen`](../src/screens/admin/DetallePedidoScreen.jsx): datos, saldo, fotos, pagos (registrar abono y anular con motivo) y cambio de estado. Las reglas de esa pantalla (estados permitidos, validación del abono y del motivo) están en [`detallePedido.js`](../src/utils/detallePedido.js).
 
 ### Servicios de la API
@@ -66,18 +67,18 @@ flowchart TD
 | [`pedidos.js`](../src/servicios/pedidos.js) | Pedidos, cambio de estado, pagos y anulación, subida de imágenes y `fuenteImagen()` para mostrarlas con el token. |
 | [`finanzas.js`](../src/servicios/finanzas.js) | Resumen de lo cobrado y lo pendiente. |
 | [`registroPedido.js`](../src/servicios/registroPedido.js) | El registro completo de un pedido (ver 2.2). |
-| [`almacenamientoLocal.js`](../src/servicios/almacenamientoLocal.js) | Solicitudes locales y caché sin conexión. |
+| [`almacenamientoLocal.js`](../src/servicios/almacenamientoLocal.js) | Caché sin conexión. |
 
 ### Dependencias nativas
 
 | Paquete | Para qué | En Expo Go |
 | --- | --- | --- |
 | `expo-secure-store` | Guardar el token | Sí |
-| `@react-native-async-storage/async-storage` | Caché y solicitudes | Sí |
+| `@react-native-async-storage/async-storage` | Caché | Sí |
 | `expo-image-picker` | Foto de referencia y comprobante | Sí |
 | `expo-image-manipulator` | Reducir la foto (lado mayor de 1600 px, JPEG al 70 %) antes de subirla | Sí |
 | `expo-file-system` | `File` para adjuntar la foto al `FormData` | Sí |
-| `expo-notifications` | Aviso local al guardar un pedido | Sí |
+| `expo-notifications` | Aviso local al guardar un pedido y token push | Aviso local sí; token push en Android no (hace falta el APK) |
 | `@expo/ui` | Selector nativo de fecha y hora (`@expo/ui/community/datetime-picker`). En web se reemplaza por campos de texto. | Sí |
 
 Antes de agregar una dependencia, instálala con `npx expo install <paquete>` para obtener la versión compatible con el SDK. Si tiene código nativo que no viene en Expo Go, hace falta un development build.
@@ -189,7 +190,6 @@ sequenceDiagram
 | Listas, detalle y resumen | `useConsulta` dentro de cada pantalla | Mientras la pantalla está montada | Al cambiar de filtro o salir |
 | Última respuesta de cada lista | AsyncStorage `@dulce_juliano/cache/*` (12 como máximo) | Entre aperturas | Al cerrar sesión, con un 401 o sin sesión |
 | Formulario de pedido | Estado local de `NuevoPedidoModal` | Mientras el modal está abierto | Al cerrarlo |
-| Solicitudes | `SolicitudesContext` + AsyncStorage | Entre aperturas | Al eliminarlas |
 
 ### 3.2 Por qué las listas no están en un contexto global
 

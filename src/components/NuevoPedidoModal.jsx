@@ -2,17 +2,28 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
 import {
-  Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { usePasosPedido } from '../hooks/usePasosPedido';
 import { guardarPedidoConNotificacion } from '../servicios/notificaciones';
+import {
+  ALTO_TACTIL, AMPLIACION_MAXIMA, colores, contenidoPantalla, espacio, inactivo, presionado, tipografia,
+} from '../tema';
 import { formatoDinero } from '../utils/formato';
 import {
-  armarDatosPedido, ETIQUETAS_METODO, METODOS_PAGO, parsearMonto, TIPOS_PRODUCTO, validarPedido, valoresIniciales,
+  armarDatosPedido, ETIQUETAS_METODO, METODOS_PAGO, parsearMonto, saldoDelFormulario, TIPOS_PRODUCTO, validarPedido,
+  valoresIniciales,
 } from '../utils/formularioPedido';
-import InputTexto from './InputTexto';
+import { erroresDePaso, indiceDePaso, PASOS, primerPasoConErrores, resumenPasos } from '../utils/pasosPedido';
+import AdjuntoImagen from './AdjuntoImagen';
 import AvisoFeriado from './AvisoFeriado';
-import SelectorCliente, { MensajeError } from './SelectorCliente';
+import Boton from './Boton';
+import Campo from './Campo';
+import MensajeError from './MensajeError';
+import Opciones from './Opciones';
+import SeccionDesplegable from './SeccionDesplegable';
+import SelectorCliente from './SelectorCliente';
 import SelectorFechaHora from './SelectorFechaHora';
 
 /** @typedef {import('../utils/formularioPedido').ValoresPedido} ValoresPedido */
@@ -20,16 +31,15 @@ import SelectorFechaHora from './SelectorFechaHora';
  * Lo que devuelve `alGuardar`. `status` debe ser 2xx para confirmar el guardado.
  * @typedef {{ status: number, pedido?: { codigo: string }, imagenesFallidas?: { tipo: string, mensaje: string }[] }} RespuestaGuardado
  */
+/** @typedef {import('../utils/pasosPedido').IdPaso} IdPaso */
 /** @typedef {Record<string, ImagePicker.ImagePickerAsset | null>} Adjuntos */
 /**
  * Lo que recibe `alGuardar`: el cliente nuevo (si hay que crearlo), el pedido para la API y las imágenes.
  * @typedef {ReturnType<typeof armarDatosPedido> & { imagenes: Adjuntos }} RegistroPedido
  */
 
-const ADJUNTOS = [
-  { clave: 'referencia', titulo: 'Referencia del pastel' },
-  { clave: 'comprobante', titulo: 'Comprobante de pago' },
-];
+const OPCIONES_PRODUCTO = TIPOS_PRODUCTO.map((tipo) => ({ valor: tipo, texto: tipo }));
+const FORMAS_DE_PAGO = METODOS_PAGO.map((metodo) => ({ valor: metodo, texto: ETIQUETAS_METODO[metodo] }));
 
 const OPCIONES_IMAGEN = {
   mediaTypes: /** @type {ImagePicker.MediaType[]} */ (['images']),
@@ -41,10 +51,12 @@ const OPCIONES_IMAGEN = {
 const ERRORES_DE_CAMPO = /** @type {Record<string, string[]>} */ ({
   nombreClienteNuevo: ['cliente.nombreCompleto'],
   telefonoClienteNuevo: ['cliente.telefono'],
+  ubicacionClienteNuevo: ['cliente.ubicacion'],
+  descripcionClienteNuevo: ['cliente.notas'],
   anticipo: ['anticipo.monto', 'anticipo'],
   metodoAnticipo: ['anticipo.metodo'],
   cliente: ['clienteId'],
-  clienteEsNuevo: ['clienteId', 'cliente.nombreCompleto', 'cliente.telefono'],
+  clienteEsNuevo: ['clienteId', 'cliente.nombreCompleto', 'cliente.telefono', 'cliente.ubicacion', 'cliente.notas'],
   costoTotal: ['costoTotal', 'anticipo.monto', 'anticipo'],
 });
 
@@ -67,6 +79,49 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
   const registro = useRef('inactivo');
   const guardando = estadoRegistro === 'guardando';
   const bloqueado = ocupado || estadoRegistro !== 'inactivo';
+  const pasos = usePasosPedido();
+  const lista = useRef(/** @type {import('react').ComponentRef<typeof ScrollView> | null} */ (null));
+  const posiciones = useRef(/** @type {Partial<Record<IdPaso, number>>} */ ({}));
+  const porMostrar = useRef(/** @type {IdPaso | null} */ (null));
+
+  /** Sube hasta un paso. Si al abrirse cambia de sitio, `medirPaso` corrige la posición. */
+  const mostrarPaso = (/** @type {IdPaso} */ id) => {
+    porMostrar.current = id;
+    const y = posiciones.current[id];
+    if (y !== undefined) lista.current?.scrollTo({ y, animated: true });
+  };
+
+  /** @param {IdPaso} id @param {number} y */
+  const medirPaso = (id, y) => {
+    posiciones.current[id] = y;
+    if (porMostrar.current !== id) return;
+    porMostrar.current = null;
+    lista.current?.scrollTo({ y, animated: true });
+  };
+
+  /** Revisa solo el paso abierto; si está bien, abre el siguiente. */
+  const continuar = () => {
+    Keyboard.dismiss();
+    const { abierto } = pasos;
+    if (abierto) {
+      const encontrados = erroresDePaso(validarPedido(valores), abierto);
+      if (Object.keys(encontrados).length) {
+        setErrores((actuales) => ({ ...actuales, ...encontrados }));
+        mostrarPaso(abierto);
+        return;
+      }
+    }
+    mostrarPaso(pasos.avanzar());
+  };
+
+  /** Marca los errores y abre el primer paso que los tiene. @param {Record<string, string>} encontrados */
+  const marcarErrores = (encontrados) => {
+    setErrores(encontrados);
+    const paso = primerPasoConErrores(encontrados);
+    if (!paso) return;
+    pasos.abrir(paso);
+    mostrarPaso(paso);
+  };
 
   /**
    * @template {keyof ValoresPedido} K
@@ -143,11 +198,12 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
     if (seleccionando.current || registro.current !== 'inactivo') return;
 
     const encontrados = validarPedido(valores);
-    setErrores(encontrados);
     if (Object.keys(encontrados).length) {
+      marcarErrores(encontrados);
       Alert.alert('Revisa el pedido', 'Corrige los campos marcados en rojo antes de guardar.');
       return;
     }
+    setErrores({});
     const datos = armarDatosPedido(valores);
 
     registro.current = 'guardando';
@@ -167,7 +223,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
       setEstadoRegistro('inactivo');
       // Los 400 de la API traen un mensaje por campo con los mismos nombres que este formulario.
       const delServidor = error?.errores && typeof error.errores === 'object' ? error.errores : {};
-      if (Object.keys(delServidor).length) setErrores(delServidor);
+      if (Object.keys(delServidor).length) marcarErrores(delServidor);
       const mensaje = Object.keys(delServidor).length
         ? `${error.message} Corrige los campos marcados en rojo y vuelve a intentarlo.`
         : error instanceof Error ? error.message : 'Inténtalo de nuevo.';
@@ -176,48 +232,71 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
   };
 
   const costo = parsearMonto(valores.costoTotal);
-  const abono = valores.anticipo.trim() ? parsearMonto(valores.anticipo) : 0;
-  const saldo = Number.isNaN(costo) || Number.isNaN(abono) ? null : Math.max(0, Math.round((costo - abono) * 100) / 100);
+  const saldo = saldoDelFormulario(valores);
   const ahora = new Date();
+  const pendientes = validarPedido(valores, ahora);
+  const resumenes = resumenPasos(valores, imagenes);
+
+  /** @param {IdPaso} id @returns {import('./SeccionDesplegable').EstadoPaso} */
+  const estadoDe = (id) => {
+    const indice = indiceDePaso(id);
+    if (indice > pasos.alcanzado) return 'bloqueado';
+    if (Object.keys(erroresDePaso(errores, id)).length) return 'error';
+    const recorrido = indice < pasos.alcanzado || pasos.recorridos;
+    const lleno = resumenes[id] !== '' && Object.keys(erroresDePaso(pendientes, id)).length === 0;
+    return recorrido && lleno ? 'completo' : 'pendiente';
+  };
+
+  /** Lo común a todos los pasos. @param {IdPaso} id */
+  const paso = (id) => ({
+    id,
+    numero: indiceDePaso(id) + 1,
+    titulo: PASOS[indiceDePaso(id)].titulo,
+    resumen: resumenes[id],
+    estado: estadoDe(id),
+    abierta: pasos.abierto === id,
+    alAlternar: () => pasos.alternar(id),
+  });
+
+  /** @param {'referencia' | 'comprobante'} clave */
+  const quitarImagen = (clave) => setImagenes((actuales) => ({ ...actuales, [clave]: null }));
 
   return (
     <Modal visible animationType="slide" onRequestClose={cerrar}>
       <SafeAreaProvider>
         <SafeAreaView style={styles.pantalla}>
           <KeyboardAvoidingView style={styles.pantalla} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-              <View style={styles.encabezado}>
-                <Text style={styles.titulo} accessibilityRole="header">Nuevo pedido</Text>
-                <Pressable
-                  onPress={cerrar}
-                  disabled={ocupado || guardando}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar registro de pedido"
-                  style={[styles.cerrar, (ocupado || guardando) && styles.deshabilitado]}
-                >
-                  <Ionicons name="close" size={26} color="#8E3B4D" />
-                </Pressable>
-              </View>
+            <View style={styles.encabezado}>
+              <Text style={styles.titulo} accessibilityRole="header" maxFontSizeMultiplier={AMPLIACION_MAXIMA}>Nuevo pedido</Text>
+              <Pressable
+                onPress={cerrar}
+                disabled={ocupado || guardando}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar registro de pedido"
+                style={({ pressed }) => [styles.cerrar, pressed && presionado, (ocupado || guardando) && inactivo]}
+              >
+                <Ionicons name="close" size={24} color={colores.texto} accessible={false} aria-hidden />
+              </Pressable>
+            </View>
 
-              <Seccion titulo="Cliente">
+            <ScrollView ref={lista} style={styles.formulario} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+              <SeccionDesplegable {...paso('cliente')} alMedir={medirPaso}>
                 <SelectorCliente
                   cliente={valores.cliente}
                   esNuevo={valores.clienteEsNuevo}
-                  nombreNuevo={valores.nombreClienteNuevo}
-                  telefonoNuevo={valores.telefonoClienteNuevo}
+                  nuevo={valores}
                   errores={errores}
                   deshabilitado={bloqueado}
                   alElegir={(cliente) => cambiar('cliente', cliente)}
                   alCambiarModo={(esNuevo) => cambiar('clienteEsNuevo', esNuevo)}
-                  alCambiarNombre={(texto) => cambiar('nombreClienteNuevo', texto)}
-                  alCambiarTelefono={(texto) => cambiar('telefonoClienteNuevo', texto)}
+                  alCambiarNuevo={cambiar}
                 />
-              </Seccion>
+              </SeccionDesplegable>
 
-              <Seccion titulo="Producto">
+              <SeccionDesplegable {...paso('producto')} alMedir={medirPaso}>
                 <Text style={styles.etiqueta}>Tipo</Text>
                 <Opciones
-                  opciones={TIPOS_PRODUCTO.map((tipo) => ({ valor: tipo, texto: tipo }))}
+                  opciones={OPCIONES_PRODUCTO}
                   elegido={valores.tipoProducto}
                   deshabilitado={bloqueado}
                   etiqueta="Tipo de producto"
@@ -229,7 +308,8 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   placeholder="Chocolate"
                   valor={valores.sabor}
                   error={errores.sabor}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
+                  mayusculas="sentences"
                   maxCaracteres={60}
                   alCambiar={(texto) => cambiar('sabor', texto)}
                 />
@@ -238,7 +318,8 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   placeholder="Manjar"
                   valor={valores.relleno}
                   error={errores.relleno}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
+                  mayusculas="sentences"
                   maxCaracteres={60}
                   alCambiar={(texto) => cambiar('relleno', texto)}
                 />
@@ -247,7 +328,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   placeholder="20"
                   valor={valores.porciones}
                   error={errores.porciones}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
                   tipoTeclado="number-pad"
                   maxCaracteres={4}
                   alCambiar={(texto) => cambiar('porciones', texto)}
@@ -257,32 +338,44 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   placeholder={'Crema rosa; "Feliz cumple, Ana"'}
                   valor={valores.diseno}
                   error={errores.diseno}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
+                  mayusculas="sentences"
                   multilinea
                   maxCaracteres={500}
                   alCambiar={(texto) => cambiar('diseno', texto)}
                 />
-              </Seccion>
+                <AdjuntoImagen
+                  titulo="Referencia del pastel"
+                  imagen={imagenes.referencia}
+                  deshabilitado={bloqueado}
+                  alElegir={(origen) => seleccionarImagen('referencia', origen)}
+                  alQuitar={() => quitarImagen('referencia')}
+                />
+              </SeccionDesplegable>
 
-              <Seccion titulo="Entrega">
+              <SeccionDesplegable
+                {...paso('entrega')}
+                alMedir={medirPaso}
+                aviso={valores.fechaEntrega ? (
+                  <AvisoFeriado fecha={valores.fechaEntrega} soloCoincidencias={pasos.abierto !== 'entrega'} />
+                ) : null}
+              >
                 <SelectorFechaHora
                   valor={valores.fechaEntrega}
                   minimo={ahora}
                   deshabilitado={bloqueado}
                   alCambiar={(fecha) => cambiar('fechaEntrega', fecha)}
                 />
-                <View style={styles.separador} />
                 <MensajeError texto={errores.fechaEntrega} />
-                <AvisoFeriado fecha={valores.fechaEntrega} />
-              </Seccion>
+              </SeccionDesplegable>
 
-              <Seccion titulo="Pago">
+              <SeccionDesplegable {...paso('pago')} alMedir={medirPaso}>
                 <Campo
                   etiqueta="Costo total (USD)"
                   placeholder="35,00"
                   valor={valores.costoTotal}
                   error={errores.costoTotal}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
                   tipoTeclado="decimal-pad"
                   alCambiar={(texto) => cambiar('costoTotal', texto)}
                 />
@@ -291,7 +384,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   placeholder="15,00"
                   valor={valores.anticipo}
                   error={errores['anticipo.monto'] ?? errores.anticipo}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
                   tipoTeclado="decimal-pad"
                   alCambiar={(texto) => cambiar('anticipo', texto)}
                 />
@@ -299,7 +392,7 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                   <>
                     <Text style={styles.etiqueta}>Forma de pago del abono</Text>
                     <Opciones
-                      opciones={METODOS_PAGO.map((metodo) => ({ valor: metodo, texto: ETIQUETAS_METODO[metodo] }))}
+                      opciones={FORMAS_DE_PAGO}
                       elegido={valores.metodoAnticipo}
                       deshabilitado={bloqueado}
                       etiqueta="Forma de pago del abono"
@@ -308,91 +401,52 @@ export default function NuevoPedidoModal({ alCerrar, alGuardar }) {
                     <MensajeError texto={errores['anticipo.metodo']} />
                   </>
                 ) : null}
-                {saldo !== null && costo > 0 ? (
-                  <Text style={styles.saldo} accessibilityLiveRegion="polite">
-                    Saldo pendiente: {formatoDinero(saldo)}
-                  </Text>
-                ) : null}
-              </Seccion>
+              </SeccionDesplegable>
 
-              <Seccion titulo="Notas (opcional)">
+              <SeccionDesplegable {...paso('notas')} alMedir={medirPaso}>
                 <Campo
                   etiqueta="Indicaciones para la familia"
                   placeholder="Entregar en la puerta lateral"
                   valor={valores.notas}
                   error={errores.notas}
-                  deshabilitado={bloqueado}
+                  editable={!bloqueado}
+                  mayusculas="sentences"
                   multilinea
                   maxCaracteres={500}
                   alCambiar={(texto) => cambiar('notas', texto)}
                 />
-              </Seccion>
+              </SeccionDesplegable>
 
-              <Text style={styles.tituloSeccion} accessibilityRole="header">Imágenes</Text>
-              {ADJUNTOS.map(({ clave, titulo }) => (
-                <View key={clave} style={styles.tarjeta}>
-                  <Text style={styles.subtitulo}>{titulo}</Text>
-                  {imagenes[clave] ? (
-                    <>
-                      <Image
-                        source={{ uri: imagenes[clave].uri }}
-                        style={styles.imagen}
-                        resizeMode="contain"
-                        accessibilityLabel={`Vista previa: ${titulo}`}
-                      />
-                      <Pressable
-                        onPress={() => setImagenes((actuales) => ({ ...actuales, [clave]: null }))}
-                        disabled={bloqueado}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Quitar ${titulo.toLowerCase()}`}
-                        style={styles.quitar}
-                      >
-                        <Text style={styles.textoAccion}>Quitar imagen</Text>
-                      </Pressable>
-                    </>
-                  ) : (
-                    <Text style={styles.sinImagen}>Sin imagen adjunta</Text>
-                  )}
-
-                  <View style={styles.acciones}>
-                    <Pressable
-                      onPress={() => seleccionarImagen(clave, 'camara')}
-                      disabled={bloqueado}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Tomar foto: ${titulo}`}
-                      style={[styles.accion, bloqueado && styles.deshabilitado]}
-                    >
-                      <Ionicons name="camera-outline" size={22} color="#8E3B4D" />
-                      <Text style={styles.textoAccion}>Tomar foto</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => seleccionarImagen(clave, 'galeria')}
-                      disabled={bloqueado}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Elegir de galería: ${titulo}`}
-                      style={[styles.accion, bloqueado && styles.deshabilitado]}
-                    >
-                      <Ionicons name="images-outline" size={22} color="#8E3B4D" />
-                      <Text style={styles.textoAccion}>Galería</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
-
-              {ocupado && <Text style={styles.descripcion}>Seleccionando imagen…</Text>}
-              {guardando && <Text style={styles.descripcion}>Guardando pedido…</Text>}
-              <Pressable
-                onPress={registrar}
-                disabled={bloqueado}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: bloqueado, busy: guardando }}
-                style={[styles.boton, bloqueado && styles.deshabilitado]}
-              >
-                <Text style={styles.textoBoton}>
-                  {estadoRegistro === 'guardado' ? 'Pedido guardado' : 'Guardar pedido'}
-                </Text>
-              </Pressable>
+              <SeccionDesplegable {...paso('comprobante')} alMedir={medirPaso}>
+                <AdjuntoImagen
+                  titulo="Comprobante de pago"
+                  conTitulo={false}
+                  imagen={imagenes.comprobante}
+                  deshabilitado={bloqueado}
+                  alElegir={(origen) => seleccionarImagen('comprobante', origen)}
+                  alQuitar={() => quitarImagen('comprobante')}
+                />
+              </SeccionDesplegable>
             </ScrollView>
+
+            <View style={styles.pie}>
+              {ocupado ? <Text style={styles.suave}>Seleccionando imagen…</Text> : null}
+              {saldo !== null && costo > 0 ? (
+                <Text style={styles.saldo} accessibilityLiveRegion="polite">
+                  Saldo pendiente: {formatoDinero(saldo)}
+                </Text>
+              ) : null}
+              {pasos.recorridos ? (
+                <Boton
+                  texto={estadoRegistro === 'guardado' ? 'Pedido guardado' : 'Guardar pedido'}
+                  cargando={guardando}
+                  deshabilitado={bloqueado}
+                  alPresionar={registrar}
+                />
+              ) : (
+                <Boton texto="Continuar" deshabilitado={bloqueado} alPresionar={continuar} />
+              )}
+            </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -421,221 +475,54 @@ export function mensajeGuardado(respuesta, notificacion) {
   return mensaje;
 }
 
-/** @param {{ titulo: string, children: import('react').ReactNode }} props */
-function Seccion({ titulo, children }) {
-  return (
-    <View style={styles.seccion}>
-      <Text style={styles.tituloSeccion} accessibilityRole="header">{titulo}</Text>
-      {children}
-    </View>
-  );
-}
-
-/**
- * @param {{
- *   etiqueta: string, placeholder: string, valor: string, error?: string, deshabilitado: boolean,
- *   alCambiar: (texto: string) => void, tipoTeclado?: import('react-native').KeyboardTypeOptions,
- *   multilinea?: boolean, maxCaracteres?: number,
- * }} props
- */
-function Campo({ etiqueta, placeholder, valor, error, deshabilitado, alCambiar, tipoTeclado, multilinea, maxCaracteres }) {
-  return (
-    <>
-      <Text style={styles.etiqueta}>{etiqueta}</Text>
-      <InputTexto
-        placeholder={placeholder}
-        valor={valor}
-        alCambiar={alCambiar}
-        etiquetaAccesible={etiqueta}
-        tipoTeclado={tipoTeclado}
-        editable={!deshabilitado}
-        mayusculas="sentences"
-        multilinea={multilinea}
-        maxCaracteres={maxCaracteres}
-        estilo={error ? styles.inputError : undefined}
-      />
-      <MensajeError texto={error} />
-    </>
-  );
-}
-
-/**
- * Botones de una sola elección (tipo de producto, forma de pago).
- * @param {{
- *   opciones: { valor: string, texto: string }[], elegido: string, etiqueta: string,
- *   deshabilitado: boolean, alElegir: (valor: string) => void,
- * }} props
- */
-function Opciones({ opciones, elegido, etiqueta, deshabilitado, alElegir }) {
-  return (
-    <View style={styles.opciones} accessibilityRole="radiogroup" accessibilityLabel={etiqueta}>
-      {opciones.map(({ valor, texto }) => {
-        const activo = valor === elegido;
-        return (
-          <Pressable
-            key={valor}
-            onPress={() => alElegir(valor)}
-            disabled={deshabilitado}
-            accessibilityRole="radio"
-            accessibilityLabel={texto}
-            accessibilityState={{ checked: activo, disabled: deshabilitado }}
-            style={[styles.opcion, activo && styles.opcionActiva, deshabilitado && styles.deshabilitado]}
-          >
-            <Text style={[styles.textoOpcion, activo && styles.textoOpcionActiva]}>{texto}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  seccion: {
-    marginBottom: 20,
-  },
-  tituloSeccion: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginBottom: 12,
-  },
-  etiqueta: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#3B2A25',
-    marginBottom: 6,
-  },
-  inputError: {
-    borderColor: '#B3261E',
-  },
-  opciones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  opcion: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-  },
-  opcionActiva: {
-    backgroundColor: '#F7E5E9',
-    borderColor: '#8E3B4D',
-  },
-  textoOpcion: {
-    fontSize: 14,
-    color: '#3B2A25',
-  },
-  textoOpcionActiva: {
-    color: '#8E3B4D',
-    fontWeight: 'bold',
-  },
-  separador: {
-    height: 12,
-  },
-  saldo: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#8E3B4D',
-  },
   pantalla: {
     flex: 1,
-    backgroundColor: '#FDF8F5',
-  },
-  contenido: {
-    padding: 16,
+    backgroundColor: colores.fondo,
   },
   encabezado: {
+    ...contenidoPantalla,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: espacio.m,
+    paddingVertical: espacio.m,
   },
   titulo: {
+    ...tipografia.titular,
     flex: 1,
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#3B2A25',
+    color: colores.texto,
   },
   cerrar: {
-    padding: 10,
-  },
-  descripcion: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#7A6A64',
-    marginBottom: 20,
-  },
-  tarjeta: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
-  },
-  subtitulo: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginBottom: 12,
-  },
-  sinImagen: {
-    fontSize: 14,
-    color: '#7A6A64',
-    marginBottom: 16,
-  },
-  imagen: {
-    width: '100%',
-    height: 200,
-    borderRadius: 10,
-    backgroundColor: '#FDF8F5',
-  },
-  quitar: {
-    alignSelf: 'flex-start',
-    paddingVertical: 14,
-  },
-  acciones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  accion: {
-    flexGrow: 1,
-    flexBasis: 110,
-    minHeight: 48,
-    flexDirection: 'row',
+    width: ALTO_TACTIL,
+    height: ALTO_TACTIL,
+    marginRight: -espacio.m,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#8E3B4D',
-    borderRadius: 10,
-    padding: 12,
   },
-  textoAccion: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#8E3B4D',
+  formulario: {
+    flex: 1,
   },
-  boton: {
-    backgroundColor: '#8E3B4D',
-    borderRadius: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    alignItems: 'center',
+  contenido: {
+    ...contenidoPantalla,
+    paddingBottom: espacio.xl,
   },
-  textoBoton: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
+  etiqueta: {
+    ...tipografia.apoyoFuerte,
+    color: colores.texto,
   },
-  deshabilitado: {
-    opacity: 0.5,
+  suave: {
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
+  },
+  pie: {
+    ...contenidoPantalla,
+    gap: espacio.s,
+    paddingVertical: espacio.m,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
+  },
+  saldo: {
+    ...tipografia.monto,
+    color: colores.acento,
   },
 });

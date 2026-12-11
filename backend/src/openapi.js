@@ -42,7 +42,8 @@ const datosPedido = {
 const datosCliente = {
   nombreCompleto: { type: 'string', minLength: 2, maxLength: 120, example: 'María Zambrano' },
   telefono: { type: 'string', description: '7 a 15 dígitos; se quitan espacios, guiones y paréntesis. Único.', example: '0990000214' },
-  notas: nulo({ type: 'string', maxLength: 500 }),
+  ubicacion: nulo({ type: 'string', maxLength: 200, example: 'Av. Manabí y calle Córdova' }),
+  notas: nulo({ type: 'string', maxLength: 500, description: 'Descripción de la persona' }),
 };
 const nuevoPago = {
   monto: dinero('No puede superar el saldo pendiente'),

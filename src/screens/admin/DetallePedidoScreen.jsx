@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
+import Boton from '../../components/Boton';
+import Campo from '../../components/Campo';
 import EstadoLista from '../../components/EstadoLista';
-import InputTexto from '../../components/InputTexto';
-import { MensajeError } from '../../components/SelectorCliente';
+import EtiquetaEstado from '../../components/EtiquetaEstado';
+import Opciones from '../../components/Opciones';
+import Seccion from '../../components/Seccion';
 import { useNegocio } from '../../contexto/NegocioContext';
 import { usePedido } from '../../hooks/useDatosNegocio';
 import { obtenerFotoLocal } from '../../servicios/fotosPedido';
 import { subirImagen, TIPOS_IMAGEN } from '../../servicios/pedidos';
 import { elegirImagen } from '../../servicios/seleccionImagen';
 import { obtenerToken } from '../../servicios/tokenSesion';
+import { colores, contenidoPantalla, espacio, radio, tipografia } from '../../tema';
 import {
   ACCIONES_ESTADO, esFinal, ETIQUETAS_TIPO_PAGO, motivoBloqueoEstado, validarAbono, validarMotivo,
 } from '../../utils/detallePedido';
 import {
-  ETIQUETAS_ESTADO, estaAtrasado, formatoDinero, formatoEntrega, formatoFechaCorta, formatoHora, textoProducto,
+  conMayuscula, estaAtrasado, formatoDia, formatoDinero, formatoFechaCorta, formatoHora, textoProducto,
 } from '../../utils/formato';
 import { ETIQUETAS_METODO, METODOS_PAGO, parsearMonto } from '../../utils/formularioPedido';
 
@@ -24,7 +28,7 @@ import { ETIQUETAS_METODO, METODOS_PAGO, parsearMonto } from '../../utils/formul
 /** @typedef {import('../../entidades/pago').Pago} Pago */
 /** @typedef {import('../../entidades/pago').MetodoPago} MetodoPago */
 
-const VINO = '#8E3B4D';
+const FORMAS_DE_PAGO = METODOS_PAGO.map((metodo) => ({ valor: metodo, texto: ETIQUETAS_METODO[metodo] }));
 const TITULOS_IMAGEN = { referencia: 'Referencia del pastel', comprobante: 'Comprobante de pago' };
 
 /** Pide confirmación con Alert en el teléfono y con confirm() en web, donde Alert no tiene botones. */
@@ -65,7 +69,7 @@ export default function DetallePedidoScreen({ id }) {
       style={styles.pantalla}
       contentContainerStyle={styles.contenido}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={consulta.actualizando} onRefresh={consulta.reintentar} tintColor={VINO} />}
+      refreshControl={<RefreshControl refreshing={consulta.actualizando} onRefresh={consulta.reintentar} tintColor={colores.acento} />}
     >
       <EstadoLista consulta={consulta} textoCargando="Cargando el pedido…" textoVacio="" />
       {pedido ? <Contenido pedido={pedido} token={token} /> : null}
@@ -75,61 +79,82 @@ export default function DetallePedidoScreen({ id }) {
 
 /** @param {{ pedido: PedidoDetalle, token: string | null }} props */
 function Contenido({ pedido, token }) {
+  const { ocupado, cambiar } = useCambioEstado(pedido);
   const atrasado = estaAtrasado(pedido);
+  const entrega = new Date(pedido.fechaEntrega);
   const { especificaciones: e } = pedido;
 
   return (
     <>
       <View style={styles.cabecera}>
-        <Text style={styles.codigo} accessibilityRole="header">{pedido.codigo}</Text>
-        <Etiqueta estado={pedido.estado} />
+        <EtiquetaEstado estado={pedido.estado} />
+        <Text style={styles.cliente} accessibilityRole="header">{pedido.cliente.nombreCompleto}</Text>
+        <Text style={[styles.entrega, atrasado && styles.atrasado]}>
+          {atrasado ? 'Atrasado · ' : 'Entrega · '}{conMayuscula(formatoDia(entrega))}, {formatoHora(entrega)}
+        </Text>
+        <Text style={styles.suave} selectable>Teléfono: {pedido.cliente.telefono}</Text>
       </View>
-      <Text style={styles.cliente}>{pedido.cliente.nombreCompleto}</Text>
-      <Text style={styles.detalle}>Teléfono: {pedido.cliente.telefono}</Text>
-      <Text style={[styles.detalle, atrasado && styles.atrasado]}>
-        {atrasado ? 'Atrasado · ' : ''}Entrega: {formatoEntrega(pedido.fechaEntrega)}
-      </Text>
 
-      <Tarjeta titulo="Producto">
-        <Text style={styles.textoFuerte}>{textoProducto(pedido)}</Text>
-        {e.relleno ? <Text style={styles.detalle}>Relleno: {e.relleno}</Text> : null}
-        <Text style={styles.detalle}>{e.diseno}</Text>
-        {pedido.notas ? <Text style={styles.detalle}>Notas: {pedido.notas}</Text> : null}
-        <Text style={styles.pequeno}>Registró {pedido.registradoPor.nombre}</Text>
-      </Tarjeta>
+      <Dinero pedido={pedido} />
+      <CambioEstado pedido={pedido} ocupado={ocupado} alCambiar={cambiar} />
 
-      <Tarjeta titulo="Dinero">
-        <Fila etiqueta="Costo total" valor={formatoDinero(pedido.costoTotal)} />
-        <Fila etiqueta="Pagado" valor={formatoDinero(pedido.montoPagado)} />
-        <Fila
-          etiqueta="Saldo pendiente"
-          valor={pedido.estado === 'cancelado' ? 'Sin saldo' : formatoDinero(pedido.saldoPendiente)}
-          resaltado={pedido.saldoPendiente > 0 && pedido.estado !== 'cancelado'}
-        />
-      </Tarjeta>
+      <Seccion titulo="Producto">
+        <Text style={styles.cuerpo}>{textoProducto(pedido)}</Text>
+        {e.relleno ? <Text style={styles.cuerpo}>Relleno: {e.relleno}</Text> : null}
+        <Text style={styles.cuerpo}>{e.diseno}</Text>
+        {pedido.notas ? <Text style={styles.cuerpo}>Notas: {pedido.notas}</Text> : null}
+        <Text style={styles.suave}>Registró {pedido.registradoPor.nombre}</Text>
+      </Seccion>
 
-      <CambioEstado pedido={pedido} />
       <Pagos pedido={pedido} />
       <Imagenes pedido={pedido} token={token} />
+
+      {esFinal(pedido.estado) ? null : (
+        <Boton
+          texto="Cancelar pedido"
+          variante="peligro"
+          deshabilitado={ocupado}
+          alPresionar={() => confirmar(
+            'Cancelar pedido',
+            `¿Cancelar ${pedido.codigo}? Es definitivo: no se podrá editar ni recibir pagos.`,
+            'Cancelar pedido',
+            () => void cambiar('cancelado'),
+          )}
+        />
+      )}
     </>
   );
 }
 
-/** @param {{ pedido: PedidoDetalle }} props */
-function CambioEstado({ pedido }) {
+/** Lo que falta por cobrar, destacado, y de dónde sale. @param {{ pedido: PedidoDetalle }} props */
+function Dinero({ pedido }) {
+  const cancelado = pedido.estado === 'cancelado';
+  const debe = pedido.saldoPendiente > 0 && !cancelado;
+  const saldo = cancelado ? 'Sin saldo' : formatoDinero(pedido.saldoPendiente);
+
+  return (
+    <View style={styles.dinero}>
+      <View accessible accessibilityLabel={`Saldo pendiente: ${saldo}`}>
+        <Text style={styles.etiquetaDinero}>Saldo pendiente</Text>
+        <Text
+          style={[styles.saldo, debe && styles.saldoPendiente]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.2}
+        >
+          {saldo}
+        </Text>
+      </View>
+      <Fila etiqueta="Costo total" valor={formatoDinero(pedido.costoTotal)} />
+      <Fila etiqueta="Pagado" valor={formatoDinero(pedido.montoPagado)} />
+    </View>
+  );
+}
+
+/** @param {PedidoDetalle} pedido */
+function useCambioEstado(pedido) {
   const { cambiarEstadoPedido } = useNegocio();
   const [ocupado, setOcupado] = useState(false);
-  const acciones = ACCIONES_ESTADO[pedido.estado] ?? [];
-
-  if (esFinal(pedido.estado)) {
-    return (
-      <Tarjeta titulo="Estado">
-        <Text style={styles.detalle}>
-          {pedido.estado === 'entregado' ? 'El pedido ya se entregó.' : 'El pedido está cancelado.'} No admite más cambios ni pagos.
-        </Text>
-      </Tarjeta>
-    );
-  }
 
   /** @param {EstadoPedido} destino */
   const cambiar = async (destino) => {
@@ -143,34 +168,36 @@ function CambioEstado({ pedido }) {
     }
   };
 
+  return { ocupado, cambiar };
+}
+
+/** @param {{ pedido: PedidoDetalle, ocupado: boolean, alCambiar: (destino: EstadoPedido) => void }} props */
+function CambioEstado({ pedido, ocupado, alCambiar }) {
+  if (esFinal(pedido.estado)) {
+    return (
+      <Text style={styles.cuerpo}>
+        {pedido.estado === 'entregado' ? 'El pedido ya se entregó.' : 'El pedido está cancelado.'} No admite más cambios ni pagos.
+      </Text>
+    );
+  }
+
   return (
-    <Tarjeta titulo="Estado">
-      {acciones.map(({ estado, texto }, indice) => {
+    <View style={styles.acciones}>
+      {(ACCIONES_ESTADO[pedido.estado] ?? []).map(({ estado, texto }, indice) => {
         const bloqueo = motivoBloqueoEstado(pedido, estado);
         return (
-          <View key={estado}>
+          <View key={estado} style={styles.accion}>
             <Boton
               texto={texto}
-              principal={indice === 0}
+              variante={indice === 0 ? 'primario' : 'secundario'}
               deshabilitado={ocupado || Boolean(bloqueo)}
-              alPresionar={() => cambiar(estado)}
+              alPresionar={() => alCambiar(estado)}
             />
-            {bloqueo ? <Text style={styles.pequeno}>{bloqueo}</Text> : null}
+            {bloqueo ? <Text style={styles.suave}>{bloqueo}</Text> : null}
           </View>
         );
       })}
-      <Boton
-        texto="Cancelar pedido"
-        peligro
-        deshabilitado={ocupado}
-        alPresionar={() => confirmar(
-          'Cancelar pedido',
-          `¿Cancelar ${pedido.codigo}? Es definitivo: no se podrá editar ni recibir pagos.`,
-          'Cancelar pedido',
-          () => void cambiar('cancelado'),
-        )}
-      />
-    </Tarjeta>
+    </View>
   );
 }
 
@@ -220,61 +247,71 @@ function Pagos({ pedido }) {
   };
 
   return (
-    <Tarjeta titulo="Pagos">
-      {pedido.pagos.length === 0 ? <Text style={styles.detalle}>Todavía no hay pagos registrados.</Text> : null}
+    <Seccion titulo="Pagos">
+      {pedido.pagos.length === 0 ? <Text style={styles.suave}>Todavía no hay pagos registrados.</Text> : null}
 
       {pedido.pagos.map((pago) => {
         const fecha = new Date(pago.fechaPago);
         const anulado = pago.anulacion !== null;
         return (
           <View key={pago.id} style={styles.pago}>
-            <View style={styles.filaPago}>
-              <Text style={[styles.textoFuerte, anulado && styles.tachado]}>{formatoDinero(pago.monto)}</Text>
-              <Text style={styles.pequeno}>
+            <View style={styles.fila}>
+              <Text style={[styles.monto, anulado && styles.tachado]}>{formatoDinero(pago.monto)}</Text>
+              <Text style={styles.suave}>
                 {anulado ? 'Anulado' : ETIQUETAS_TIPO_PAGO[pago.tipo] ?? 'Pago'} · {ETIQUETAS_METODO[pago.metodo] ?? pago.metodo}
               </Text>
             </View>
-            <Text style={styles.pequeno}>
+            <Text style={styles.suave}>
               {formatoFechaCorta(fecha)} {formatoHora(fecha)} · Recibió {pago.recibidoPor.nombre}
             </Text>
             {anulado ? (
-              <Text style={styles.pequeno}>Motivo: {pago.anulacion.motivo} ({pago.anulacion.anuladoPor.nombre})</Text>
+              <Text style={styles.suave}>Motivo: {pago.anulacion.motivo} ({pago.anulacion.anuladoPor.nombre})</Text>
             ) : null}
 
             {!anulado && admitePagos && anulando !== pago.id ? (
-              <Pressable
-                onPress={() => {
+              <Boton
+                texto="Anular pago"
+                etiqueta={`Anular pago de ${formatoDinero(pago.monto)}`}
+                variante="texto"
+                deshabilitado={ocupado}
+                alPresionar={() => {
                   setAnulando(pago.id);
                   setMotivo('');
                   setErrorMotivo(null);
                 }}
-                disabled={ocupado}
-                accessibilityRole="button"
-                accessibilityLabel={`Anular pago de ${formatoDinero(pago.monto)}`}
-                style={styles.enlace}
-              >
-                <Text style={styles.textoEnlace}>Anular pago</Text>
-              </Pressable>
+              />
             ) : null}
 
             {anulando === pago.id ? (
               <View style={styles.anulacion}>
-                <InputTexto
+                <Campo
+                  etiqueta="Motivo de la anulación"
                   placeholder="Ej.: monto mal escrito"
                   valor={motivo}
                   alCambiar={(texto) => {
                     setMotivo(texto);
                     setErrorMotivo(null);
                   }}
-                  etiquetaAccesible="Motivo de la anulación"
+                  error={errorMotivo}
                   mayusculas="sentences"
                   maxCaracteres={300}
                   editable={!ocupado}
                 />
-                <MensajeError texto={errorMotivo ?? undefined} />
                 <View style={styles.filaBotones}>
-                  <Boton texto="Confirmar anulación" peligro deshabilitado={ocupado} alPresionar={() => anular(pago)} />
-                  <Boton texto="Volver" deshabilitado={ocupado} alPresionar={() => setAnulando(null)} />
+                  <Boton
+                    texto="Confirmar anulación"
+                    variante="peligro"
+                    estilo={styles.botonFlexible}
+                    deshabilitado={ocupado}
+                    alPresionar={() => anular(pago)}
+                  />
+                  <Boton
+                    texto="Volver"
+                    variante="secundario"
+                    estilo={styles.botonFlexible}
+                    deshabilitado={ocupado}
+                    alPresionar={() => setAnulando(null)}
+                  />
                 </View>
               </View>
             ) : null}
@@ -284,50 +321,45 @@ function Pagos({ pedido }) {
 
       {admitePagos && pedido.saldoPendiente > 0 ? (
         <View style={styles.formulario}>
-          <Text style={styles.subtitulo}>Registrar abono</Text>
-          <InputTexto
+          <Campo
+            etiqueta="Monto del abono"
             placeholder={formatoDinero(pedido.saldoPendiente).replace('$', '')}
             valor={monto}
             alCambiar={(texto) => {
               setMonto(texto);
               setError(null);
             }}
-            etiquetaAccesible="Monto del abono"
+            error={error}
             tipoTeclado="decimal-pad"
             editable={!ocupado}
           />
-          <MensajeError texto={error ?? undefined} />
-          <View style={styles.opciones} accessibilityRole="radiogroup" accessibilityLabel="Forma de pago del abono">
-            {METODOS_PAGO.map((opcion) => (
-              <Pressable
-                key={opcion}
-                onPress={() => setMetodo(opcion)}
-                disabled={ocupado}
-                accessibilityRole="radio"
-                accessibilityLabel={ETIQUETAS_METODO[opcion]}
-                accessibilityState={{ checked: metodo === opcion }}
-                style={[styles.opcion, metodo === opcion && styles.opcionActiva]}
-              >
-                <Text style={[styles.textoOpcion, metodo === opcion && styles.textoOpcionActiva]}>
-                  {ETIQUETAS_METODO[opcion]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Boton texto={ocupado ? 'Guardando…' : 'Registrar abono'} principal deshabilitado={ocupado} alPresionar={registrar} />
+          <Opciones
+            opciones={FORMAS_DE_PAGO}
+            elegido={metodo}
+            etiqueta="Forma de pago del abono"
+            alElegir={(elegido) => setMetodo(elegido)}
+            deshabilitado={ocupado}
+          />
+          <Boton
+            texto={ocupado ? 'Guardando…' : 'Registrar abono'}
+            icono="cash-outline"
+            variante="secundario"
+            deshabilitado={ocupado}
+            alPresionar={registrar}
+          />
         </View>
       ) : null}
       {admitePagos && pedido.saldoPendiente <= 0 ? <Text style={styles.pagado}>Pedido pagado por completo.</Text> : null}
-    </Tarjeta>
+    </Seccion>
   );
 }
 
 /** @param {{ pedido: PedidoDetalle, token: string | null }} props */
 function Imagenes({ pedido, token }) {
   return (
-    <Tarjeta titulo="Imágenes">
+    <Seccion titulo="Imágenes">
       {TIPOS_IMAGEN.map((tipo) => <Foto key={tipo} pedido={pedido} tipo={tipo} token={token} />)}
-    </Tarjeta>
+    </Seccion>
   );
 }
 
@@ -394,12 +426,12 @@ function Foto({ pedido, tipo, token }) {
 
   let contenido;
   if (!tieneFoto) {
-    contenido = <Text style={styles.pequeno}>Sin foto.</Text>;
+    contenido = <Text style={styles.suave}>Sin foto.</Text>;
   } else if (fallo) {
     contenido = (
       <View>
-        <Text style={styles.pequeno}>No se pudo cargar la foto. Revisa la conexión.</Text>
-        <Boton texto="Reintentar" alPresionar={reintentar} />
+        <Text style={styles.suave}>No se pudo cargar la foto. Revisa la conexión.</Text>
+        <Boton texto="Reintentar" variante="texto" icono="refresh" alPresionar={reintentar} />
       </View>
     );
   } else if (lista && descarga.uri) {
@@ -413,22 +445,28 @@ function Foto({ pedido, tipo, token }) {
       />
     );
   } else {
-    contenido = <Text style={styles.pequeno}>Cargando foto…</Text>;
+    contenido = <Text style={styles.suave}>Cargando foto…</Text>;
   }
 
   return (
-    <View style={styles.imagenBloque}>
-      <Text style={styles.subtitulo}>{titulo}</Text>
+    <View style={styles.foto}>
+      <Text style={styles.tituloFoto}>{titulo}</Text>
       {contenido}
-      {subiendo ? <Text style={styles.pequeno}>Subiendo foto…</Text> : null}
+      {subiendo ? <Text style={styles.suave}>Subiendo foto…</Text> : null}
       <View style={styles.filaBotones}>
         <Boton
           texto="Tomar foto"
+          variante="secundario"
+          icono="camera-outline"
+          estilo={styles.botonFlexible}
           deshabilitado={subiendo}
           alPresionar={() => subir('camara')}
         />
         <Boton
           texto={tieneFoto ? 'Cambiar desde galería' : 'Elegir de galería'}
+          variante="secundario"
+          icono="images-outline"
+          estilo={styles.botonFlexible}
           deshabilitado={subiendo}
           alPresionar={() => subir('galeria')}
         />
@@ -437,113 +475,47 @@ function Foto({ pedido, tipo, token }) {
   );
 }
 
-/** @param {{ titulo: string, children: import('react').ReactNode }} props */
-function Tarjeta({ titulo, children }) {
-  return (
-    <View style={styles.tarjeta}>
-      <Text style={styles.tituloTarjeta} accessibilityRole="header">{titulo}</Text>
-      {children}
-    </View>
-  );
-}
-
-/** @param {{ etiqueta: string, valor: string, resaltado?: boolean }} props */
-function Fila({ etiqueta, valor, resaltado = false }) {
+/** @param {{ etiqueta: string, valor: string }} props */
+function Fila({ etiqueta, valor }) {
   return (
     <View style={styles.fila} accessible accessibilityLabel={`${etiqueta}: ${valor}`}>
-      <Text style={styles.detalle}>{etiqueta}</Text>
-      <Text style={[styles.textoFuerte, resaltado && styles.resaltado]}>{valor}</Text>
+      <Text style={styles.etiquetaDinero}>{etiqueta}</Text>
+      <Text style={styles.monto}>{valor}</Text>
     </View>
-  );
-}
-
-const COLORES_ESTADO = {
-  pendiente: { fondo: '#FCEBCB', texto: '#7A5A12' },
-  en_proceso: { fondo: '#F7E5E9', texto: VINO },
-  listo: { fondo: '#DCEFE0', texto: '#2E6B3F' },
-  entregado: { fondo: '#E8E4E2', texto: '#4F4440' },
-  cancelado: { fondo: '#E8E4E2', texto: '#4F4440' },
-};
-
-/** @param {{ estado: EstadoPedido }} props */
-function Etiqueta({ estado }) {
-  const colores = COLORES_ESTADO[estado];
-  return (
-    <View style={[styles.etiqueta, { backgroundColor: colores.fondo }]}>
-      <Text style={[styles.textoEtiqueta, { color: colores.texto }]}>{ETIQUETAS_ESTADO[estado]}</Text>
-    </View>
-  );
-}
-
-/**
- * @param {{ texto: string, alPresionar: () => void, principal?: boolean, peligro?: boolean, deshabilitado?: boolean }} props
- */
-function Boton({ texto, alPresionar, principal = false, peligro = false, deshabilitado = false }) {
-  return (
-    <Pressable
-      onPress={alPresionar}
-      disabled={deshabilitado}
-      accessibilityRole="button"
-      accessibilityLabel={texto}
-      accessibilityState={{ disabled: deshabilitado }}
-      style={({ pressed }) => [
-        styles.boton,
-        principal && styles.botonPrincipal,
-        peligro && styles.botonPeligro,
-        (deshabilitado || pressed) && styles.deshabilitado,
-      ]}
-    >
-      <Text style={[styles.textoBoton, principal && styles.textoBotonPrincipal, peligro && styles.textoPeligro]}>{texto}</Text>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: '#FDF8F5' },
-  contenido: { padding: 16, paddingBottom: 40 },
-  cabecera: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  codigo: { fontSize: 24, fontWeight: 'bold', color: '#3B2A25' },
-  cliente: { fontSize: 20, fontWeight: 'bold', color: '#3B2A25', marginTop: 8 },
-  detalle: { fontSize: 15, lineHeight: 22, color: '#7A6A64', marginTop: 4 },
-  atrasado: { color: '#B3261E', fontWeight: '600' },
-  textoFuerte: { fontSize: 16, fontWeight: '600', color: '#3B2A25' },
-  pequeno: { fontSize: 13, color: '#7A6A64', marginTop: 4 },
-  resaltado: { color: VINO },
-  tachado: { textDecorationLine: 'line-through', color: '#7A6A64' },
-  tarjeta: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8D9D3', borderRadius: 14, padding: 16, marginTop: 16, gap: 4,
-  },
-  tituloTarjeta: { fontSize: 18, fontWeight: 'bold', color: '#3B2A25', marginBottom: 6 },
-  subtitulo: { fontSize: 15, fontWeight: '600', color: '#3B2A25', marginBottom: 8 },
-  fila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  etiqueta: { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 14 },
-  textoEtiqueta: { fontSize: 13, fontWeight: '600' },
-  pago: { borderTopWidth: 1, borderTopColor: '#F0E6E1', paddingVertical: 10 },
-  filaPago: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  enlace: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  textoEnlace: { fontSize: 14, fontWeight: '600', color: VINO },
-  anulacion: { marginTop: 8 },
-  filaBotones: { flexDirection: 'row', gap: 8 },
-  formulario: { borderTopWidth: 1, borderTopColor: '#F0E6E1', paddingTop: 12, marginTop: 4 },
-  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  opcion: {
-    minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: '#E8D9D3',
-    borderRadius: 22, backgroundColor: '#FFFFFF',
-  },
-  opcionActiva: { backgroundColor: '#F7E5E9', borderColor: VINO },
-  textoOpcion: { fontSize: 14, color: '#3B2A25' },
-  textoOpcionActiva: { color: VINO, fontWeight: 'bold' },
-  pagado: { fontSize: 15, fontWeight: '600', color: '#2E6B3F', marginTop: 8 },
-  imagenBloque: { marginTop: 8, paddingBottom: 8 },
-  imagen: { width: '100%', height: 220, borderRadius: 10, backgroundColor: '#FDF8F5' },
-  boton: {
-    flexGrow: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: VINO,
-    borderRadius: 12, paddingHorizontal: 16, marginTop: 8,
-  },
-  botonPrincipal: { backgroundColor: VINO },
-  botonPeligro: { borderColor: '#B3261E' },
-  deshabilitado: { opacity: 0.5 },
-  textoBoton: { fontSize: 15, fontWeight: '600', color: VINO },
-  textoBotonPrincipal: { color: '#FFFFFF' },
-  textoPeligro: { color: '#B3261E' },
+  pantalla: { flex: 1, backgroundColor: colores.fondo },
+  contenido: { ...contenidoPantalla, paddingTop: espacio.s, paddingBottom: espacio.xxl, gap: espacio.xl },
+
+  cabecera: { gap: espacio.xs },
+  cliente: { ...tipografia.titular, color: colores.texto },
+  entrega: { ...tipografia.cuerpoFuerte, color: colores.texto },
+  atrasado: { color: colores.peligro },
+
+  cuerpo: { ...tipografia.cuerpo, color: colores.texto },
+  suave: { ...tipografia.apoyo, color: colores.textoSuave },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: espacio.m },
+  monto: { ...tipografia.monto, color: colores.texto },
+
+  dinero: { backgroundColor: colores.acentoSuave, borderRadius: radio.l, padding: espacio.l, gap: espacio.xs },
+  etiquetaDinero: { ...tipografia.cuerpo, color: colores.texto },
+  saldo: { ...tipografia.cifra, color: colores.exito },
+  saldoPendiente: { color: colores.acento },
+
+  acciones: { gap: espacio.m },
+  accion: { gap: espacio.xs },
+
+  pago: { gap: espacio.xs, paddingBottom: espacio.m, borderBottomWidth: 1, borderBottomColor: colores.borde },
+  tachado: { textDecorationLine: 'line-through', color: colores.textoSuave },
+  anulacion: { gap: espacio.m, paddingVertical: espacio.s },
+  formulario: { gap: espacio.m },
+  pagado: { ...tipografia.cuerpoFuerte, color: colores.exito },
+
+  foto: { gap: espacio.s, marginBottom: espacio.m },
+  tituloFoto: { ...tipografia.cuerpoFuerte, color: colores.texto },
+  imagen: { width: '100%', height: 220, borderRadius: radio.m, backgroundColor: colores.hundido },
+  filaBotones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  botonFlexible: { flexGrow: 1 },
 });

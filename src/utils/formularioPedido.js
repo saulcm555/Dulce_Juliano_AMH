@@ -17,9 +17,11 @@ const MONTO_MAXIMO = 100000;
 /**
  * @typedef {Object} ValoresPedido
  * @property {Pick<Cliente, 'id' | 'nombreCompleto' | 'telefono'> | null} cliente - Cliente existente elegido.
- * @property {boolean} clienteEsNuevo - true si se registrará un cliente nuevo con los dos campos siguientes.
+ * @property {boolean} clienteEsNuevo - true si se registrará un cliente nuevo con los cuatro campos siguientes.
  * @property {string} nombreClienteNuevo
  * @property {string} telefonoClienteNuevo
+ * @property {string} ubicacionClienteNuevo - Opcional.
+ * @property {string} descripcionClienteNuevo - Opcional; la API la guarda en `notas`.
  * @property {string} tipoProducto
  * @property {string} sabor
  * @property {string} relleno
@@ -39,6 +41,8 @@ export function valoresIniciales() {
     clienteEsNuevo: false,
     nombreClienteNuevo: '',
     telefonoClienteNuevo: '',
+    ubicacionClienteNuevo: '',
+    descripcionClienteNuevo: '',
     tipoProducto: TIPOS_PRODUCTO[0],
     sabor: '',
     relleno: '',
@@ -63,6 +67,16 @@ export function parsearMonto(texto) {
   if (limpio.includes(',')) limpio = limpio.replace(/\./g, '').replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return NaN;
   return Number(limpio);
+}
+
+/**
+ * Lo que faltará por cobrar según lo escrito, o null si todavía no hay montos válidos.
+ * @param {Pick<ValoresPedido, 'costoTotal' | 'anticipo'>} valores
+ */
+export function saldoDelFormulario({ costoTotal, anticipo }) {
+  const costo = parsearMonto(costoTotal);
+  const abono = anticipo.trim() ? parsearMonto(anticipo) : 0;
+  return Number.isNaN(costo) || Number.isNaN(abono) ? null : Math.max(0, Math.round((costo - abono) * 100) / 100);
 }
 
 const recortar = (/** @type {string} */ texto) => texto.trim().replace(/\s+/g, ' ');
@@ -101,6 +115,8 @@ export function validarPedido(valores, ahora = new Date()) {
     errores['cliente.telefono'] = /^\+?\d{7,15}$/.test(digitosTelefono(valores.telefonoClienteNuevo))
       ? null
       : 'Ingresa un teléfono de 7 a 15 dígitos.';
+    errores['cliente.ubicacion'] = valores.ubicacionClienteNuevo.trim() ? errorTexto(valores.ubicacionClienteNuevo, 200) : null;
+    errores['cliente.notas'] = valores.descripcionClienteNuevo.trim().length > 500 ? 'Debe tener como máximo 500 caracteres.' : null;
   } else if (!valores.cliente) {
     errores.clienteId = 'Elige un cliente o registra uno nuevo.';
   }
@@ -158,7 +174,12 @@ export function armarDatosPedido(valores) {
       : {}),
   };
   const clienteNuevo = valores.clienteEsNuevo
-    ? { nombreCompleto: recortar(valores.nombreClienteNuevo), telefono: digitosTelefono(valores.telefonoClienteNuevo) }
+    ? {
+      nombreCompleto: recortar(valores.nombreClienteNuevo),
+      telefono: digitosTelefono(valores.telefonoClienteNuevo),
+      ...(valores.ubicacionClienteNuevo.trim() ? { ubicacion: recortar(valores.ubicacionClienteNuevo) } : {}),
+      ...(valores.descripcionClienteNuevo.trim() ? { notas: valores.descripcionClienteNuevo.trim() } : {}),
+    }
     : null;
   return { clienteNuevo, pedido };
 }

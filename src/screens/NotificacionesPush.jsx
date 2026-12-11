@@ -1,8 +1,18 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
-import { configurarCanalAndroid, solicitarPermisos } from '../servicios/notificaciones';
+import { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Boton from '../components/Boton';
+import Encabezado from '../components/Encabezado';
+import Seccion from '../components/Seccion';
+import { configurarCanalAndroid, mostrarAviso, pushNoDisponibleEnExpoGo, solicitarPermisos } from '../servicios/notificaciones';
+import { colores, contenidoPantalla, espacio, radio, tipografia } from '../tema';
+
+const RESULTADO_AVISO = {
+  enviada: 'Aviso enviado. Revisa la bandeja de notificaciones de este teléfono.',
+  'sin-permiso': 'Permiso denegado. Actívalo en los ajustes del dispositivo.',
+  'no-disponible': 'Los avisos están disponibles en Android y iOS.',
+};
 
 async function obtenerTokenDispositivo() {
   // El projectId lo agrega EAS en app.json (extra.eas.projectId).
@@ -15,10 +25,11 @@ async function obtenerTokenDispositivo() {
   return data;
 }
 
-export default function NotificacionesPush() {
-  const [estado, setEstado] = useState('Esperando notificaciones...');
+/** @param {{ alCerrarSesion?: () => void }} props */
+export default function NotificacionesPush({ alCerrarSesion }) {
+  const [estado, setEstado] = useState('Todavía no se ha hecho ninguna prueba.');
   const [token, setToken] = useState('');
-  const [generando, setGenerando] = useState(false);
+  const [ocupado, setOcupado] = useState(/** @type {'token' | 'aviso' | null} */ (null));
 
   const generarToken = async () => {
     if (Platform.OS === 'web') {
@@ -26,8 +37,13 @@ export default function NotificacionesPush() {
       return;
     }
 
-    setGenerando(true);
-    setEstado('Solicitando permisos...');
+    if (pushNoDisponibleEnExpoGo()) {
+      setEstado('Expo Go no permite generar el token en Android. Instala el APK de Dulce Juliano para generarlo.');
+      return;
+    }
+
+    setOcupado('token');
+    setEstado('Solicitando permisos…');
 
     try {
       await configurarCanalAndroid();
@@ -38,7 +54,7 @@ export default function NotificacionesPush() {
         return;
       }
 
-      setEstado('Permiso concedido. Generando token...');
+      setEstado('Permiso concedido. Generando token…');
       setToken(await obtenerTokenDispositivo());
       setEstado('Token generado correctamente.');
     } catch (error) {
@@ -46,123 +62,97 @@ export default function NotificacionesPush() {
       const mensaje = error instanceof Error ? error.message : 'Inténtalo de nuevo.';
       setEstado(`No se pudo generar el token: ${mensaje}`);
     } finally {
-      setGenerando(false);
+      setOcupado(null);
+    }
+  };
+
+  const enviarAviso = async () => {
+    setOcupado('aviso');
+    try {
+      const resultado = await mostrarAviso({
+        titulo: 'Aviso de prueba',
+        cuerpo: 'Este teléfono puede recibir los avisos de Dulce Juliano.',
+      });
+      setEstado(RESULTADO_AVISO[resultado]);
+    } catch (error) {
+      console.warn('No se pudo mostrar el aviso de prueba:', error?.message ?? error);
+      setEstado('No se pudo mostrar el aviso. Inténtalo de nuevo.');
+    } finally {
+      setOcupado(null);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.titulo}>Panel de Notificaciones</Text>
+    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
+      <Encabezado titulo="Notificaciones" alCerrarSesion={alCerrarSesion} />
+      <Text style={styles.texto}>
+        Comprueba que este teléfono muestra los avisos de los pedidos.
+      </Text>
 
-      <View style={styles.tarjeta}>
-        <Text style={styles.etiqueta}>Estado de la Solicitud:</Text>
-        <Text style={styles.textoEstado}>{estado}</Text>
+      <View style={styles.estado} accessible accessibilityLiveRegion="polite">
+        <Text style={styles.etiqueta}>Estado</Text>
+        <Text style={styles.texto}>{estado}</Text>
       </View>
+      <Boton
+        texto="Enviar notificación local"
+        icono="notifications-outline"
+        cargando={ocupado === 'aviso'}
+        deshabilitado={ocupado !== null}
+        alPresionar={() => { void enviarAviso(); }}
+      />
 
-      <View style={styles.tarjeta}>
-        <Text style={styles.etiqueta}>Token de Dispositivo:</Text>
-        <Text style={styles.textoToken} selectable>
+      <Seccion titulo="Token de este dispositivo">
+        <Text style={styles.suave}>Identifica al teléfono para enviarle notificaciones desde fuera de la app.</Text>
+        <Text style={[styles.token, !token && styles.sinToken]} selectable>
           {token || 'Token no generado aún'}
         </Text>
-      </View>
-
-      <View style={styles.contenedorBotones}>
-        <TouchableOpacity
-          style={[styles.botonSecundario, generando && styles.deshabilitado]}
-          onPress={generarToken}
-          disabled={generando}
-        >
-          <Text style={styles.textoBotonSecundario}>
-            {generando ? 'Generando...' : 'Generar Token'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.botonPrincipal}>
-          <Text style={styles.textoBotonPrincipal}>Enviar Notificación Local</Text>
-        </TouchableOpacity>
-      </View>
+        <Boton
+          texto="Generar token"
+          variante="secundario"
+          cargando={ocupado === 'token'}
+          deshabilitado={ocupado !== null}
+          alPresionar={() => { void generarToken(); }}
+        />
+      </Seccion>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#F9F6F0',
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  pantalla: {
+    flex: 1,
   },
-  titulo: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#722F37',
-    marginBottom: 30,
+  contenido: {
+    ...contenidoPantalla,
+    paddingBottom: espacio.xl,
+    gap: espacio.l,
   },
-  tarjeta: {
-    backgroundColor: '#FFFFFF',
-    width: '100%',
-    padding: 20,
-    borderRadius: 10,
-    marginBottom: 20,
-    borderLeftWidth: 5,
-    borderLeftColor: '#722F37',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+  texto: {
+    ...tipografia.cuerpo,
+    color: colores.texto,
+  },
+  suave: {
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
+  },
+  estado: {
+    padding: espacio.l,
+    gap: espacio.xs,
+    borderRadius: radio.l,
+    backgroundColor: colores.acentoSuave,
   },
   etiqueta: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333333',
-    marginBottom: 5,
+    ...tipografia.apoyoFuerte,
+    color: colores.acento,
   },
-  textoEstado: {
-    fontSize: 16,
-    color: '#666666',
-    fontStyle: 'italic',
+  token: {
+    ...tipografia.apoyo,
+    padding: espacio.l,
+    borderRadius: radio.m,
+    backgroundColor: colores.hundido,
+    color: colores.texto,
   },
-  textoToken: {
-    fontSize: 14,
-    color: '#722F37',
-    backgroundColor: '#F5EBEB',
-    padding: 10,
-    borderRadius: 5,
-    marginTop: 5,
-  },
-  contenedorBotones: {
-    width: '100%',
-    marginTop: 10,
-  },
-  botonPrincipal: {
-    backgroundColor: '#722F37',
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  textoBotonPrincipal: {
-    color: '#F9F6F0',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  botonSecundario: {
-    backgroundColor: '#F9F6F0',
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 15,
-    borderWidth: 2,
-    borderColor: '#722F37',
-  },
-  textoBotonSecundario: {
-    color: '#722F37',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  deshabilitado: {
-    opacity: 0.5,
+  sinToken: {
+    color: colores.textoSuave,
   },
 });

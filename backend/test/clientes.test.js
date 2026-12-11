@@ -8,12 +8,12 @@ afterEach(() => entorno.cerrar());
 
 describe('clientes', () => {
   it('crea, consulta, actualiza y elimina un cliente', async () => {
-    const creado = await entorno.api('POST', '/clientes', { nombreCompleto: '  José   Cedeño ', telefono: '099 000 0845', notas: 'Prefiere WhatsApp' });
+    const creado = await entorno.api('POST', '/clientes', { nombreCompleto: '  José   Cedeño ', telefono: '099 000 0845', ubicacion: ' Av. Manabí ', notas: 'Prefiere WhatsApp' });
     assert.equal(creado.status, 201);
     assert.equal(creado.headers.get('location'), `/clientes/${creado.body.id}`);
     assert.deepEqual(
       { ...creado.body, creadoEn: undefined, actualizadoEn: undefined },
-      { id: 1, nombreCompleto: 'José Cedeño', telefono: '0990000845', notas: 'Prefiere WhatsApp',
+      { id: 1, nombreCompleto: 'José Cedeño', telefono: '0990000845', ubicacion: 'Av. Manabí', notas: 'Prefiere WhatsApp',
         pedidosActivos: 0, ultimaEntrega: null, creadoEn: undefined, actualizadoEn: undefined },
     );
     assert.equal((await entorno.api('GET', '/clientes/1')).body.nombreCompleto, 'José Cedeño');
@@ -22,12 +22,26 @@ describe('clientes', () => {
     const editado = await entorno.api('PATCH', '/clientes/1', { notas: null, telefono: '0990000846' });
     assert.equal(editado.status, 200);
     assert.equal(editado.body.notas, null);
+    assert.equal(editado.body.ubicacion, 'Av. Manabí', 'lo que no se envía se conserva');
     assert.equal(editado.body.telefono, '0990000846');
     assert.equal(editado.body.nombreCompleto, 'José Cedeño');
     assert.equal(editado.body.actualizadoEn, '2026-12-08T10:00:00.000Z');
 
     assert.equal((await entorno.api('DELETE', '/clientes/1')).status, 204);
     assert.equal((await entorno.api('GET', '/clientes/1')).status, 404);
+  });
+
+  it('la ubicación y la descripción son opcionales y se pueden borrar', async () => {
+    const creado = await entorno.api('POST', '/clientes', { nombreCompleto: 'Ana Ruiz', telefono: '0990000100', ubicacion: '  ' });
+    assert.equal(creado.status, 201);
+    assert.deepEqual([creado.body.ubicacion, creado.body.notas], [null, null]);
+
+    const ruta = `/clientes/${creado.body.id}`;
+    assert.equal((await entorno.api('PATCH', ruta, { ubicacion: 'a'.repeat(200) })).body.ubicacion.length, 200);
+    assert.equal((await entorno.api('PATCH', ruta, { ubicacion: null })).body.ubicacion, null);
+    const larga = await entorno.api('PATCH', ruta, { ubicacion: 'a'.repeat(201) });
+    assert.equal(larga.status, 400);
+    assert.ok(larga.body.errores.ubicacion);
   });
 
   it('valida datos y no permite teléfonos repetidos', async () => {

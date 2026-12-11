@@ -39,7 +39,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#FDF8F5"
         }
       ],
       "@react-native-vector-icons/ionicons",
@@ -48,7 +48,7 @@
         "expo-notifications",
         {
           "defaultChannel": "pedidos",
-          "color": "#722F37"
+          "color": "#8E3B4D"
         }
       ],
       [

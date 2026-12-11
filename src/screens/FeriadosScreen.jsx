@@ -1,10 +1,12 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import BotonPrincipal from '../components/BotonPrincipal';
+import Boton from '../components/Boton';
 import EstadoLista from '../components/EstadoLista';
+import Pestanas from '../components/Pestanas';
 import { useFeriados } from '../hooks/useFeriados';
-import { claveDelDia, fechaDeClave, formatoDia, nombreMes } from '../utils/formato';
+import { colores, contenidoPantalla, espacio, radio, tipografia } from '../tema';
+import { claveDelDia, conMayuscula, fechaDeClave, formatoDia, nombreMes } from '../utils/formato';
 import { contenidoFeriado, tiempoHastaFeriado } from '../utils/feriados';
 
 const POR_GRUPO = 3;
@@ -20,7 +22,7 @@ const FilaFeriado = memo(function FilaFeriado(
       {primeroDelMes ? <Text accessibilityRole="header" style={styles.mes}>{nombreMes(mes)}</Text> : null}
       <View style={[styles.feriado, primero && styles.proximo]}>
         <View style={styles.filaFecha}>
-          <Text style={styles.fecha}>{formatoDia(fechaDeClave(feriado.fecha))}</Text>
+          <Text style={styles.fecha}>{conMayuscula(formatoDia(fechaDeClave(feriado.fecha)))}</Text>
           <Text style={styles.cuando}>{tiempoHastaFeriado(feriado.fecha, hoy)}</Text>
         </View>
         <Text accessibilityRole="header" style={styles.nombre}>{contenido.nombre}</Text>
@@ -62,20 +64,20 @@ export default function FeriadosScreen() {
           <Text style={styles.texto}>Anticípate a los feriados y acuerda los retiros con tus clientes.</Text>
         </View>
         <View style={styles.herramientas}>
-          <View style={styles.anios} accessibilityRole="tablist" accessibilityLabel="Año del calendario">
-            {[anioActual, anioActual + 1].map((valor) => (
-              <Pressable key={valor} accessibilityRole="tab" accessibilityLabel={`Feriados de ${valor}`}
-                accessibilityState={{ selected: anio === valor }} onPress={() => elegirAnio(valor)}
-                style={[styles.opcionAnio, anio === valor && styles.anioElegido]}>
-                <Text style={[styles.textoAnio, anio === valor && styles.textoAnioElegido]}>{valor}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Actualizar feriados"
-            accessibilityState={{ disabled: consulta.estado === 'cargando' }} disabled={consulta.estado === 'cargando'}
-            onPress={consulta.reintentar} style={styles.actualizar}>
-            <Text style={[styles.enlace, consulta.estado === 'cargando' && styles.atenuado]}>Actualizar</Text>
-          </Pressable>
+          <Pestanas
+            opciones={[anioActual, anioActual + 1].map((valor) => ({ valor, etiqueta: `Feriados de ${valor}` }))}
+            elegida={anio}
+            alElegir={elegirAnio}
+            etiqueta="Año del calendario"
+          />
+          <Boton
+            texto="Actualizar"
+            etiqueta="Actualizar feriados"
+            variante="texto"
+            icono="refresh"
+            deshabilitado={consulta.estado === 'cargando'}
+            alPresionar={consulta.reintentar}
+          />
         </View>
         <EstadoLista consulta={{ ...consulta, estado }} textoCargando="Buscando las próximas fechas…"
           textoVacio={anio === anioActual ? 'Ya no quedan feriados este año. Consulta el siguiente para preparar tus próximas entregas.' : 'Todavía no hay feriados disponibles para este año. Vuelve a consultar más adelante.'} />
@@ -83,7 +85,7 @@ export default function FeriadosScreen() {
         ListFooterComponent={<>
         {visibles.length ? <Text style={styles.cuenta} accessibilityLiveRegion="polite">Mostrando {visibles.length} de {proximos.length} próximas fechas</Text> : null}
         {proximos.length > visibles.length ? (
-          <BotonPrincipal texto={`Ver ${Math.min(POR_GRUPO, proximos.length - visibles.length)} fechas más`}
+          <Boton variante="secundario" texto={`Ver ${Math.min(POR_GRUPO, proximos.length - visibles.length)} fechas más`}
             alPresionar={() => setCantidad((actual) => actual + POR_GRUPO)} />
         ) : null}
         {visibles.length ? <Text style={styles.nota}>Feriados nacionales. Confirma también los días de cierre de tu localidad.</Text> : null}
@@ -94,28 +96,20 @@ export default function FeriadosScreen() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: '#FDF8F5' },
-  contenido: { padding: 20, paddingBottom: 32 },
-  introduccion: { gap: 8, marginBottom: 20 },
-  titulo: { fontSize: 25, fontWeight: 'bold', color: '#3B2A25' },
-  texto: { fontSize: 15, lineHeight: 23, color: '#51423D' },
-  herramientas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  anios: { flexDirection: 'row', borderRadius: 12, backgroundColor: '#F0E4E0', padding: 4 },
-  opcionAnio: { minHeight: 44, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
-  anioElegido: { backgroundColor: '#8E3B4D' },
-  textoAnio: { fontSize: 15, fontWeight: '600', color: '#51423D' },
-  textoAnioElegido: { color: '#FFFFFF' },
-  actualizar: { minHeight: 48, paddingHorizontal: 8, justifyContent: 'center' },
-  enlace: { fontSize: 14, fontWeight: '600', color: '#8E3B4D' },
-  atenuado: { color: '#77696C' },
-  mes: { fontSize: 17, fontWeight: '600', color: '#3B2A25', marginTop: 28, marginBottom: 12 },
-  feriado: { paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: '#E8D9D3', gap: 8 },
-  proximo: { backgroundColor: '#F7E5E9', borderRadius: 14, borderBottomWidth: 0, padding: 16 },
-  filaFecha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  fecha: { fontSize: 14, fontWeight: '600', color: '#51423D' },
-  cuando: { fontSize: 13, color: '#8E3B4D', fontWeight: '600' },
-  nombre: { fontSize: 20, fontWeight: 'bold', color: '#3B2A25' },
-  consejo: { fontSize: 15, lineHeight: 23, color: '#51423D' },
-  cuenta: { fontSize: 13, color: '#7A6A64', textAlign: 'center', marginTop: 22, marginBottom: 14 },
-  nota: { fontSize: 13, lineHeight: 20, color: '#7A6A64', marginTop: 20 },
+  pantalla: { flex: 1, backgroundColor: colores.fondo },
+  contenido: { ...contenidoPantalla, paddingVertical: espacio.l },
+  introduccion: { gap: espacio.s, marginBottom: espacio.xl },
+  titulo: { ...tipografia.titular, color: colores.texto },
+  texto: { ...tipografia.cuerpo, color: colores.textoSuave },
+  herramientas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacio.m },
+  mes: { ...tipografia.seccion, color: colores.acento, marginTop: espacio.xl, marginBottom: espacio.s },
+  feriado: { paddingVertical: espacio.l, borderTopWidth: 1, borderTopColor: colores.borde, gap: espacio.xs },
+  proximo: { backgroundColor: colores.acentoSuave, borderRadius: radio.l, borderTopWidth: 0, padding: espacio.l },
+  filaFecha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
+  fecha: { ...tipografia.apoyoFuerte, color: colores.textoSuave },
+  cuando: { ...tipografia.apoyoFuerte, color: colores.acento },
+  nombre: { ...tipografia.seccion, color: colores.texto },
+  consejo: { ...tipografia.cuerpo, color: colores.texto },
+  cuenta: { ...tipografia.apoyo, color: colores.textoSuave, textAlign: 'center', marginVertical: espacio.l },
+  nota: { ...tipografia.apoyo, color: colores.textoSuave, marginTop: espacio.l },
 });

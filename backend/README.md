@@ -20,7 +20,7 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 | `POST /auth/login` | `{correo, password}` → `{accessToken, tokenType, expiresIn}`. 30 intentos por IP cada 15 min. |
 | `GET /auth/me` | Perfil `{id, nombre, correo}` |
 | `GET /clientes?busqueda=&pagina=&limite=` | Lista alfabética. Busca por nombre sin tildes o por teléfono. |
-| `POST /clientes` · `GET/PATCH/DELETE /clientes/{id}` | Teléfono único (409). No se elimina un cliente con pedidos (409). |
+| `POST /clientes` · `GET/PATCH/DELETE /clientes/{id}` | Nombre y teléfono obligatorios; `ubicacion` y `notas` (descripción) opcionales. Teléfono único (409). No se elimina un cliente con pedidos (409). |
 | `GET /pedidos?estado=&estadoPago=&clienteId=&desde=&hasta=&busqueda=&orden=&pagina=&limite=` | Ordenados por fecha de entrega. `estado` admite varios: `pendiente,en_proceso,listo`. |
 | `POST /pedidos` | Crea el pedido con `anticipo` opcional `{monto, metodo}` en la misma transacción. |
 | `GET /pedidos/{id}` · `PATCH /pedidos/{id}` | Detalle con `pagos`. Editar solo si no está entregado ni cancelado. |
