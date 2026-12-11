@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BotonPrincipal from '../components/BotonPrincipal';
 import EstadoLista from '../components/EstadoLista';
@@ -9,15 +9,41 @@ import { contenidoFeriado, tiempoHastaFeriado } from '../utils/feriados';
 
 const POR_GRUPO = 3;
 
+const FilaFeriado = memo(function FilaFeriado(
+  /** @type {{ feriado: import('../servicios/feriados').Feriado, hoy: string, primero: boolean, primeroDelMes: boolean }} */
+  { feriado, hoy, primero, primeroDelMes }
+) {
+  const contenido = contenidoFeriado(feriado.nombre);
+  const mes = feriado.fecha.slice(0, 7);
+  return (
+    <View>
+      {primeroDelMes ? <Text accessibilityRole="header" style={styles.mes}>{nombreMes(mes)}</Text> : null}
+      <View style={[styles.feriado, primero && styles.proximo]}>
+        <View style={styles.filaFecha}>
+          <Text style={styles.fecha}>{formatoDia(fechaDeClave(feriado.fecha))}</Text>
+          <Text style={styles.cuando}>{tiempoHastaFeriado(feriado.fecha, hoy)}</Text>
+        </View>
+        <Text accessibilityRole="header" style={styles.nombre}>{contenido.nombre}</Text>
+        <Text style={styles.consejo}>{contenido.consejo}</Text>
+      </View>
+    </View>
+  );
+});
+
 export default function FeriadosScreen() {
   const hoy = claveDelDia(new Date());
   const anioActual = Number(hoy.slice(0, 4));
   const [anio, setAnio] = useState(anioActual);
   const [cantidad, setCantidad] = useState(POR_GRUPO);
   const consulta = useFeriados(anio);
-  const proximos = consulta.datos?.filter((f) => f.fecha >= hoy) ?? [];
+  const proximos = useMemo(() => consulta.datos?.filter((f) => f.fecha >= hoy) ?? [], [consulta.datos, hoy]);
   const visibles = proximos.slice(0, cantidad);
   const estado = consulta.datos !== null && !proximos.length ? 'vacio' : consulta.estado;
+
+  const renderItem = useCallback(({ item, index }) => (
+    <FilaFeriado feriado={item} hoy={hoy} primero={index === 0}
+      primeroDelMes={index === 0 || proximos[index - 1].fecha.slice(0, 7) !== item.fecha.slice(0, 7)} />
+  ), [hoy, proximos]);
 
   function elegirAnio(siguiente) {
     setCantidad(POR_GRUPO);
@@ -26,7 +52,11 @@ export default function FeriadosScreen() {
 
   return (
     <SafeAreaView style={styles.pantalla} edges={['left', 'right', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.contenido}>
+      <FlatList contentContainerStyle={styles.contenido}
+        data={visibles}
+        renderItem={renderItem}
+        keyExtractor={(feriado) => `${feriado.fecha}:${feriado.nombre}`}
+        ListHeaderComponent={<>
         <View style={styles.introduccion}>
           <Text style={styles.titulo} accessibilityRole="header">Planifica tus entregas</Text>
           <Text style={styles.texto}>Anticípate a los feriados y acuerda los retiros con tus clientes.</Text>
@@ -49,31 +79,16 @@ export default function FeriadosScreen() {
         </View>
         <EstadoLista consulta={{ ...consulta, estado }} textoCargando="Buscando las próximas fechas…"
           textoVacio={anio === anioActual ? 'Ya no quedan feriados este año. Consulta el siguiente para preparar tus próximas entregas.' : 'Todavía no hay feriados disponibles para este año. Vuelve a consultar más adelante.'} />
-        {visibles.map((feriado, indice) => {
-          const contenido = contenidoFeriado(feriado.nombre);
-          const mes = feriado.fecha.slice(0, 7);
-          const primeroDelMes = indice === 0 || visibles[indice - 1].fecha.slice(0, 7) !== mes;
-          return (
-            <View key={`${feriado.fecha}:${feriado.nombre}`}>
-              {primeroDelMes ? <Text accessibilityRole="header" style={styles.mes}>{nombreMes(mes)}</Text> : null}
-              <View style={[styles.feriado, indice === 0 && styles.proximo]}>
-                <View style={styles.filaFecha}>
-                  <Text style={styles.fecha}>{formatoDia(fechaDeClave(feriado.fecha))}</Text>
-                  <Text style={styles.cuando}>{tiempoHastaFeriado(feriado.fecha, hoy)}</Text>
-                </View>
-                <Text accessibilityRole="header" style={styles.nombre}>{contenido.nombre}</Text>
-                <Text style={styles.consejo}>{contenido.consejo}</Text>
-              </View>
-            </View>
-          );
-        })}
+        </>}
+        ListFooterComponent={<>
         {visibles.length ? <Text style={styles.cuenta} accessibilityLiveRegion="polite">Mostrando {visibles.length} de {proximos.length} próximas fechas</Text> : null}
         {proximos.length > visibles.length ? (
           <BotonPrincipal texto={`Ver ${Math.min(POR_GRUPO, proximos.length - visibles.length)} fechas más`}
             alPresionar={() => setCantidad((actual) => actual + POR_GRUPO)} />
         ) : null}
         {visibles.length ? <Text style={styles.nota}>Feriados nacionales. Confirma también los días de cierre de tu localidad.</Text> : null}
-      </ScrollView>
+        </>}
+      />
     </SafeAreaView>
   );
 }

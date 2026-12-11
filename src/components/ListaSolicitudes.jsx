@@ -1,46 +1,61 @@
+import { memo, useCallback } from 'react';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSolicitudes } from '../contexto/SolicitudesContext';
 
-export default function ListaSolicitudes() {
+const FilaSolicitud = memo(function FilaSolicitud(
+  /** @type {{ solicitud: import('../entidades/solicitud').Solicitud, eliminarSolicitud: (id: string) => void }} */
+  { solicitud, eliminarSolicitud }
+) {
+  return (
+    <View style={styles.tarjeta}>
+      <View style={styles.textos}>
+        <Text style={styles.cliente}>{solicitud.cliente}</Text>
+        <Text style={styles.descripcion}>{solicitud.descripcion}</Text>
+      </View>
+      <Pressable
+        onPress={() => eliminarSolicitud(solicitud.id)}
+        accessibilityRole="button"
+        accessibilityLabel={`Eliminar solicitud de ${solicitud.cliente}`}
+        hitSlop={8}
+        style={styles.eliminar}
+      >
+        <Ionicons name="trash-outline" size={22} color="#8E3B4D" />
+      </Pressable>
+    </View>
+  );
+});
+
+/** @param {{ children?: React.ReactNode, contentContainerStyle?: import('react-native').StyleProp<import('react-native').ViewStyle> }} props */
+export default function ListaSolicitudes({ children, contentContainerStyle } = {}) {
   const { solicitudes, total, cargando, errorAlmacenamiento, eliminarSolicitud } = useSolicitudes();
+  const renderItem = useCallback(({ item }) => (
+    <FilaSolicitud solicitud={item} eliminarSolicitud={eliminarSolicitud} />
+  ), [eliminarSolicitud]);
 
   return (
-    <View>
-      <Text style={styles.total} accessibilityRole="header">
-        Total de solicitudes: {total}
-      </Text>
-
-      {errorAlmacenamiento ? (
-        <Text style={styles.error} accessibilityRole="alert">
-          {errorAlmacenamiento}
+    <FlatList
+      contentContainerStyle={contentContainerStyle}
+      keyboardShouldPersistTaps="handled"
+      data={solicitudes}
+      keyExtractor={(solicitud) => solicitud.id}
+      renderItem={renderItem}
+      ListHeaderComponent={<>
+        {children}
+        <Text style={styles.total} accessibilityRole="header">
+          Total de solicitudes: {total}
         </Text>
-      ) : null}
 
-      {cargando && total === 0 ? (
-        <Text style={styles.vacio}>Cargando solicitudes guardadas…</Text>
-      ) : total === 0 ? (
-        <Text style={styles.vacio}>Aún no hay solicitudes registradas.</Text>
-      ) : (
-        solicitudes.map((solicitud) => (
-          <View key={solicitud.id} style={styles.tarjeta}>
-            <View style={styles.textos}>
-              <Text style={styles.cliente}>{solicitud.cliente}</Text>
-              <Text style={styles.descripcion}>{solicitud.descripcion}</Text>
-            </View>
-            <Pressable
-              onPress={() => eliminarSolicitud(solicitud.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`Eliminar solicitud de ${solicitud.cliente}`}
-              hitSlop={8}
-              style={styles.eliminar}
-            >
-              <Ionicons name="trash-outline" size={22} color="#8E3B4D" />
-            </Pressable>
-          </View>
-        ))
-      )}
-    </View>
+        {errorAlmacenamiento ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {errorAlmacenamiento}
+          </Text>
+        ) : null}
+      </>}
+      ListEmptyComponent={<Text style={styles.vacio}>
+        {cargando ? 'Cargando solicitudes guardadas…' : 'Aún no hay solicitudes registradas.'}
+      </Text>}
+    />
   );
 }
 

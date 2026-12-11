@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useContext, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MenuInferior from './src/components/MenuInferior';
@@ -22,8 +22,7 @@ export default function App() {
   const pantallaNueva = pantallaActual === 'Clientes' || pantallaActual === 'Finanzas';
 
   const abrirRegistro = () => setRegistroAbierto(true);
-  /** @param {{ id: number }} pedido */
-  const abrirPedido = (pedido) => router.push(`/pedido/${pedido.id}`);
+  const abrirPedido = useCallback((/** @type {{ id: number }} */ pedido) => router.push(`/pedido/${pedido.id}`), []);
 
   let pantalla;
   if (pantallaActual === 'Hoy') {

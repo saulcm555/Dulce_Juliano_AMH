@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -9,7 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
  *   mostrarFlecha?: boolean,
  * }} props
  */
-export default function TarjetaCliente({ nombre, telefono, detalle, mostrarFlecha = false }) {
+function TarjetaCliente({ nombre, telefono, detalle, mostrarFlecha = false }) {
   return (
     <View
       style={styles.tarjeta}
@@ -60,3 +61,5 @@ const styles = StyleSheet.create({
     color: '#7C6B60',
   },
 });
+
+export default memo(TarjetaCliente);
