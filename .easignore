@@ -61,5 +61,9 @@ coverage/
 /ios
 /android
 
-# Incluir la configuracion Android de Firebase en EAS Build.
-!/google-services.json
+# Solo la app móvil se compila en EAS.
+backend/
+*.zip
+*.keystore
+.env.*
+!.env.example

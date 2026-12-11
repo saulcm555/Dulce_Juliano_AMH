@@ -66,3 +66,7 @@ backend/data/
 # generated native folders
 /ios
 /android
+
+*.keystore
+.env.*
+!.env.example
