@@ -82,7 +82,6 @@ export default function InicioScreens({ nombre, irAPedidos, alCerrarSesion, alAb
             <View style={[styles.filaEnlace, pressed && presionado]}>
               <View style={styles.textosEnlace}>
                 <Text style={styles.tituloEnlace}>Próximos feriados de Ecuador</Text>
-                <Text style={styles.detalleEnlace}>Consulta las fechas para planificar tus entregas</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colores.textoSuave} accessible={false} aria-hidden />
             </View>
@@ -152,9 +151,5 @@ const styles = StyleSheet.create({
   tituloEnlace: {
     ...tipografia.cuerpoFuerte,
     color: colores.texto,
-  },
-  detalleEnlace: {
-    ...tipografia.apoyo,
-    color: colores.textoSuave,
   },
 });

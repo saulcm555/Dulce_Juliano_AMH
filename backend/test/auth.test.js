@@ -129,3 +129,45 @@ describe('autenticación HTTP real con SQLite', () => {
     assert.throws(() => loadConfig({ JWT_SECRET: config.jwtSecret, TOKEN_TTL_SECONDS: '0' }), /TOKEN_TTL/);
   });
 });
+
+describe('edición de la cuenta', () => {
+  const editar = (cuerpo, jwtToken = token()) => fetch(`${baseUrl}/auth/me`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwtToken}` }, body: JSON.stringify(cuerpo),
+  });
+  it('actualiza el nombre y conserva id y acceso', async () => {
+    const res = await editar({ nombre: 'Mi negocio' });
+    assert.equal(res.status, 200);
+    const datos = await res.json();
+    assert.deepEqual(datos.usuario, { id: 1, nombre: 'Mi negocio', correo: credentials.correo });
+    assert.equal((await profile(`Bearer ${datos.accessToken}`)).status, 200);
+  });
+  it('rechaza el cambio sensible sin clave actual o con clave incorrecta sin modificar nada', async () => {
+    for (const cuerpo of [{ correo: 'nuevo@example.test' }, { nuevaPassword: 'otra-clave-valida-123', passwordActual: 'incorrecta' }]) {
+      assert.equal((await editar(cuerpo)).status, 400);
+    }
+    assert.equal((await login()).status, 200);
+  });
+  it('cambia correo y contraseña, invalida el token antiguo y acepta solo los nuevos datos', async () => {
+    const respuesta = await editar({ correo: ' NUEVO@example.test ', nuevaPassword: 'nueva-clave-segura-123', passwordActual: credentials.password });
+    assert.equal(respuesta.status, 200);
+    const datos = await respuesta.json();
+    assert.equal(datos.usuario.correo, 'nuevo@example.test');
+    assert.equal((await profile(`Bearer ${token()}`)).status, 401);
+    assert.equal((await profile(`Bearer ${datos.accessToken}`)).status, 200);
+    assert.equal((await login()).status, 401);
+    assert.equal((await login({ correo: 'nuevo@example.test', password: 'nueva-clave-segura-123' })).status, 200);
+    const fila = db.prepare('SELECT password_hash FROM integrantes WHERE id = 1').get();
+    assert.ok(!fila.password_hash.includes('nueva-clave-segura-123'));
+    assert.deepEqual(Object.keys(datos).sort(), ['accessToken', 'usuario']);
+  });
+  it('rechaza datos malformados y campos ajenos a la cuenta', async () => {
+    for (const cuerpo of [null, [], {}, { nombre: '' }, { correo: 'no-es-correo' }, { nuevaPassword: 'corta' }, { id: 2 }, { version_sesion: 0 }]) {
+      assert.equal((await editar(cuerpo)).status, 400);
+    }
+  });
+  it('no permite tomar el correo de otra cuenta y conserva la propia', async () => {
+    await seedMember(db, { correo: 'ocupado@example.test', nombre: 'Otra cuenta', password: 'clave-adicional-123' });
+    assert.equal((await editar({ correo: 'ocupado@example.test', passwordActual: credentials.password })).status, 409);
+    assert.equal((await login()).status, 200);
+  });
+});

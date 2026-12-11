@@ -18,6 +18,8 @@ Cinco pestañas: Hoy, Pedidos, Clientes, Finanzas y Ajustes. La campana del enca
 de un pedido (`/pedido/[id]`), los feriados (`/publicaciones`) y el formulario de nuevo pedido (modal).
 No cambiar el orden, los nombres ni las rutas sin acordarlo.
 
+En Ajustes se agrupan Cuenta, Notificaciones y Sesión, separadas por espacio y líneas. Cuenta muestra nombre y correo con iconos y abre `/cuenta` para editar el perfil o `/cuenta?modo=clave` para cambiar la contraseña. Los cambios de correo o contraseña piden la contraseña actual; el nombre no.
+
 ## Reglas
 
 | Tema | Regla |

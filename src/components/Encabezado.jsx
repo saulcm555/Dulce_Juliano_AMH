@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useRecordatorios } from '../contexto/RecordatoriosContext';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ALTO_TACTIL, AMPLIACION_MAXIMA, colores, espacio, presionado, radio, tipografia } from '../tema';
@@ -8,6 +9,8 @@ import { ALTO_TACTIL, AMPLIACION_MAXIMA, colores, espacio, presionado, radio, ti
  * @param {{ titulo: string, subtitulo?: string, alCerrarSesion?: () => void }} props
  */
 export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
+  const recordatorios = useRecordatorios();
+  const sinLeer = recordatorios?.bandeja?.avisos.filter((aviso) => !aviso.leida).length ?? 0;
 
   return (
     <View style={styles.fila}>
@@ -26,6 +29,7 @@ export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
           style={({ pressed }) => [styles.salir, pressed && presionado]}
         >
           <Ionicons name="notifications-outline" size={24} color={colores.textoSuave} accessible={false} aria-hidden />
+          {sinLeer > 0 && <View testID="punto-notificaciones" style={styles.punto} accessible={false} />}
         </Pressable>
       ) : null}
     </View>
@@ -33,6 +37,7 @@ export default function Encabezado({ titulo, subtitulo, alCerrarSesion }) {
 }
 
 const styles = StyleSheet.create({
+  punto: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colores.acento, borderWidth: 2, borderColor: colores.fondo },
   fila: {
     flexDirection: 'row',
     alignItems: 'center',

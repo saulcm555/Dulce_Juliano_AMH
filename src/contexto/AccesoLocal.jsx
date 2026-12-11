@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { solicitarConSesion } from '../servicios/sesionApi';
 import { AppState } from 'react-native';
 import { limpiarCache as limpiarConsultas, retirarSesionAntigua } from '../servicios/almacenamientoLocal';
 import { limpiarFotosDescargadas } from '../servicios/fotosPedido';
@@ -113,6 +114,24 @@ export function AccesoLocal({ children }) {
     if (actual === generacion.current) await validarSesion();
   };
 
+  const actualizarCuenta = async (datos) => {
+    if (ocupado.current) throw new Error('Espera un momento y vuelve a guardar.');
+    ocupado.current = true;
+    const actual = generacion.current;
+    try {
+      const resultado = await solicitarConSesion('/auth/me', { metodo: 'PATCH', cuerpo: datos });
+      if (actual !== generacion.current) return;
+      try { await guardarToken(resultado.accessToken); }
+      catch {
+        await cerrarSesion();
+        throw new Error('Tu cuenta se actualizó. Inicia sesión con tus nuevos datos.');
+      }
+      if (actual !== generacion.current) { await eliminarToken(); return; }
+      setUsuario(resultado.usuario);
+      return resultado.usuario;
+    } finally { ocupado.current = false; }
+  };
+
   useEffect(() => {
     configurarPresentacionNotificaciones();
     void Promise.resolve().then(() => validarSesion());
@@ -135,7 +154,7 @@ export function AccesoLocal({ children }) {
   }, [estado, validarSesion]);
 
   return (
-    <SesionContext.Provider value={{ usuario, estado, mensaje, iniciarSesion, cerrarSesion, validarSesion }}>
+    <SesionContext.Provider value={{ usuario, estado, mensaje, iniciarSesion, cerrarSesion, validarSesion, actualizarCuenta }}>
       <CierreSesionContext.Provider value={cerrarSesion}>{children}</CierreSesionContext.Provider>
     </SesionContext.Provider>
   );

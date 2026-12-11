@@ -17,6 +17,7 @@ import { crearRepositorioPedidos } from './modulos/pedidos/repositorio.js';
 import { rutasPedidos } from './modulos/pedidos/rutas.js';
 import { crearServicioPedidos } from './modulos/pedidos/servicio.js';
 import { hashPassword, verifyPassword } from './passwords.js';
+import { actualizarCuenta } from './modulos/cuenta.js';
 import { openapi } from './openapi.js';
 
 /** Crea los servicios con sus dependencias. `reloj` permite fijar la hora en pruebas. */
@@ -56,7 +57,7 @@ export async function createApp({ db, config, reloj }) {
 
   // Un hash de respaldo hace el mismo trabajo criptográfico si el correo no existe.
   const dummyHash = await hashPassword('cuenta-inexistente');
-  const buscarIntegrante = db.prepare('SELECT id, password_hash FROM integrantes WHERE correo = ? AND id = (SELECT MIN(id) FROM integrantes)');
+  const buscarIntegrante = db.prepare('SELECT id, password_hash, version_sesion FROM integrantes WHERE correo = ? AND id = (SELECT MIN(id) FROM integrantes)');
   app.post('/auth/login', rateLimit({
     windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' },
@@ -69,12 +70,16 @@ export async function createApp({ db, config, reloj }) {
     const member = buscarIntegrante.get(correo.trim().toLowerCase());
     const valid = await verifyPassword(password, member?.password_hash || dummyHash);
     if (!member || !valid) return res.status(401).json({ message: 'Correo o contraseña incorrectos.' });
-    return res.json({ accessToken: firmarToken(member.id, config), tokenType: 'Bearer', expiresIn: config.tokenTtlSeconds });
+    return res.json({ accessToken: firmarToken(member.id, config, member.version_sesion), tokenType: 'Bearer', expiresIn: config.tokenTtlSeconds });
   });
 
   // Todo lo que sigue exige un token válido.
   const privado = Router();
   privado.use(requerirAutenticacion({ db, config }));
+  privado.patch('/auth/me', rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' } }), async (req, res) => {
+    const resultado = await actualizarCuenta(db, req.integrante.id, req.body);
+    res.json({ usuario: resultado.usuario, accessToken: firmarToken(req.integrante.id, config, resultado.version) });
+  });
   privado.get('/auth/me', (req, res) => res.json(req.integrante));
   privado.use('/clientes', rutasClientes(servicios.clientes));
   privado.use('/pedidos', rutasImagenes(servicios.imagenes, config), rutasPedidos(servicios));

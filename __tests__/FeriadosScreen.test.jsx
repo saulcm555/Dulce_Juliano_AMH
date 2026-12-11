@@ -39,7 +39,7 @@ test('muestra carga, error, reintento y lista vacía', async () => {
   await act(() => fallar(new Error('No se pudieron consultar los feriados.')));
   expect(vista.getByText('No se pudieron consultar los feriados.')).toBeTruthy();
   await fireEvent.press(vista.getByRole('button', { name: 'Reintentar' }));
-  expect(await vista.findByText(/Ya no quedan feriados este año/)).toBeTruthy();
+  expect(await vista.findByText('No quedan feriados este año.')).toBeTruthy();
 });
 
 test('muestra solo tres fechas, permite ampliar sin consultar y reinicia al cambiar de año', async () => {

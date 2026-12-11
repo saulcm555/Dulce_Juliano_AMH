@@ -2,11 +2,11 @@ import { beforeEach, afterEach, expect, jest, test } from '@jest/globals';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { planificarEntregas } from '../src/utils/recordatorios';
-import { sincronizarRecordatorios, cancelarRecordatorios } from '../src/servicios/notificaciones';
+import { sincronizarRecordatorios, cancelarRecordatorios, activarAvisosDispositivo } from '../src/servicios/notificaciones';
 
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { MAX: 5 }, SchedulableTriggerInputTypes: { DATE: 'date' },
-  getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(),
+  getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(), requestExactAlarmPermissionsAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(), setNotificationHandler: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(), scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(), getPresentedNotificationsAsync: jest.fn(), dismissNotificationAsync: jest.fn(),
@@ -99,4 +99,15 @@ test('Android programa por el canal predeterminado si Expo Go rechaza crear el c
 test('un error al leer avisos presentados no invalida los recordatorios programados', async () => {
   Notifications.getPresentedNotificationsAsync.mockRejectedValueOnce(new Error('No disponible'));
   await expect(sincronizarRecordatorios([pedido()])).resolves.toMatchObject({ cantidad: 2 });
+});
+
+test('activar pide el acceso de alarmas exactas después del permiso de notificaciones', async () => {
+  Notifications.requestExactAlarmPermissionsAsync.mockResolvedValue({ granted: true });
+  expect(await activarAvisosDispositivo()).toBe(true);
+  expect(Notifications.requestExactAlarmPermissionsAsync).toHaveBeenCalled();
+});
+test('un permiso de alarmas exactas no disponible no bloquea los avisos permitidos', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  Notifications.requestExactAlarmPermissionsAsync.mockRejectedValueOnce(new Error('API no disponible en el anfitrión'));
+  await expect(activarAvisosDispositivo()).resolves.toBe(true);
 });

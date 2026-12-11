@@ -200,7 +200,16 @@ export const openapi = {
         429: error('Demasiados intentos; volver a intentar más tarde'),
       },
     } },
-    '/auth/me': { get: { tags: ['Autenticación'], summary: 'Obtener el perfil del integrante autorizado', ...privado, responses: {
+    '/auth/me': { patch: {
+      tags: ['Autenticación'], summary: 'Actualizar la cuenta propia', ...privado,
+      description: 'Correo y contraseña requieren passwordActual. Al cambiar credenciales invalida tokens anteriores y devuelve uno nuevo.',
+      requestBody: cuerpo({ type: 'object', additionalProperties: false, properties: {
+        nombre: { type: 'string', minLength: 1, maxLength: 100 }, correo: { type: 'string', format: 'email', maxLength: 254 },
+        passwordActual: { type: 'string', format: 'password', maxLength: 256 }, nuevaPassword: { type: 'string', format: 'password', minLength: 12, maxLength: 256 },
+      } }),
+      responses: { 200: ok('Cuenta actualizada y token vigente', { type: 'object', properties: { usuario: ref('Perfil'), accessToken: { type: 'string' } } }),
+        400: error('Datos inválidos o contraseña actual incorrecta'), 401: error('Sesión vencida'), 409: error('Correo ocupado o edición simultánea'), 429: error('Demasiados intentos') },
+    }, get: { tags: ['Autenticación'], summary: 'Obtener el perfil del integrante autorizado', ...privado, responses: {
       200: ok('Únicamente id, nombre y correo', ref('Perfil')),
       401: error('Token ausente, inválido, vencido o integrante inexistente'),
     } } },

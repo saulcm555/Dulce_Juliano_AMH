@@ -26,7 +26,6 @@ const FilaFeriado = memo(function FilaFeriado(
           <Text style={styles.cuando}>{tiempoHastaFeriado(feriado.fecha, hoy)}</Text>
         </View>
         <Text accessibilityRole="header" style={styles.nombre}>{contenido.nombre}</Text>
-        <Text style={styles.consejo}>{contenido.consejo}</Text>
       </View>
     </View>
   );
@@ -60,8 +59,7 @@ export default function FeriadosScreen() {
         keyExtractor={(feriado) => `${feriado.fecha}:${feriado.nombre}`}
         ListHeaderComponent={<>
         <View style={styles.introduccion}>
-          <Text style={styles.titulo} accessibilityRole="header">Planifica tus entregas</Text>
-          <Text style={styles.texto}>Anticípate a los feriados y acuerda los retiros con tus clientes.</Text>
+          <Text style={styles.titulo} accessibilityRole="header">Feriados nacionales</Text>
         </View>
         <View style={styles.herramientas}>
           <Pestanas
@@ -80,7 +78,7 @@ export default function FeriadosScreen() {
           />
         </View>
         <EstadoLista consulta={{ ...consulta, estado }} textoCargando="Buscando las próximas fechas…"
-          textoVacio={anio === anioActual ? 'Ya no quedan feriados este año. Consulta el siguiente para preparar tus próximas entregas.' : 'Todavía no hay feriados disponibles para este año. Vuelve a consultar más adelante.'} />
+          textoVacio={anio === anioActual ? 'No quedan feriados este año.' : 'No hay feriados disponibles para este año.'} />
         </>}
         ListFooterComponent={<>
         {visibles.length ? <Text style={styles.cuenta} accessibilityLiveRegion="polite">Mostrando {visibles.length} de {proximos.length} próximas fechas</Text> : null}
@@ -88,7 +86,6 @@ export default function FeriadosScreen() {
           <Boton variante="secundario" texto={`Ver ${Math.min(POR_GRUPO, proximos.length - visibles.length)} fechas más`}
             alPresionar={() => setCantidad((actual) => actual + POR_GRUPO)} />
         ) : null}
-        {visibles.length ? <Text style={styles.nota}>Feriados nacionales. Confirma también los días de cierre de tu localidad.</Text> : null}
         </>}
       />
     </SafeAreaView>
@@ -100,7 +97,6 @@ const styles = StyleSheet.create({
   contenido: { ...contenidoPantalla, paddingVertical: espacio.l },
   introduccion: { gap: espacio.s, marginBottom: espacio.xl },
   titulo: { ...tipografia.titular, color: colores.texto },
-  texto: { ...tipografia.cuerpo, color: colores.textoSuave },
   herramientas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espacio.m },
   mes: { ...tipografia.seccion, color: colores.acento, marginTop: espacio.xl, marginBottom: espacio.s },
   feriado: { paddingVertical: espacio.l, borderTopWidth: 1, borderTopColor: colores.borde, gap: espacio.xs },
@@ -109,7 +105,5 @@ const styles = StyleSheet.create({
   fecha: { ...tipografia.apoyoFuerte, color: colores.textoSuave },
   cuando: { ...tipografia.apoyoFuerte, color: colores.acento },
   nombre: { ...tipografia.seccion, color: colores.texto },
-  consejo: { ...tipografia.cuerpo, color: colores.texto },
   cuenta: { ...tipografia.apoyo, color: colores.textoSuave, textAlign: 'center', marginVertical: espacio.l },
-  nota: { ...tipografia.apoyo, color: colores.textoSuave, marginTop: espacio.l },
 });

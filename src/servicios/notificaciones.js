@@ -44,7 +44,12 @@ export async function solicitarPermisos() {
 
 export async function activarAvisosDispositivo() {
   await prepararCanalPedidos();
-  return solicitarPermisos();
+  const permitido = await solicitarPermisos();
+  if (permitido && Platform.OS === 'android') {
+    try { await Notifications.requestExactAlarmPermissionsAsync(); }
+    catch (error) { console.warn('Los avisos están permitidos; no se pudo habilitar el horario exacto:', error?.message ?? error); }
+  }
+  return permitido;
 }
 
 // Serializa reconciliaciones y cierre de sesión para no dejar avisos huérfanos.
@@ -60,6 +65,7 @@ function enFila(tarea) {
 export function sincronizarRecordatorios(pedidos, habilitados = true, borradas = {}) {
   return enFila(async () => {
     if (Platform.OS === 'web') return { cantidad: 0, permiso: null };
+    const canal = await prepararCanalPedidos();
     const permiso = await Notifications.getPermissionsAsync();
     const permitidos = permiso.granted || permiso.status === 'granted';
     const plan = habilitados && permitidos ? planificarEntregas(pedidos) : [];
@@ -72,7 +78,6 @@ export function sincronizarRecordatorios(pedidos, habilitados = true, borradas =
         await Notifications.cancelScheduledNotificationAsync(aviso.identifier);
       }
     }
-    const canal = plan.length ? await prepararCanalPedidos() : null;
     const actuales = new Set(existentes.map((aviso) => aviso.identifier));
     for (const aviso of plan) {
       if (actuales.has(aviso.identifier)) continue;

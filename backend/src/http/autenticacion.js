@@ -3,8 +3,8 @@ import jwt from 'jsonwebtoken';
 const issuer = 'dulce-juliano';
 const audience = 'dulce-juliano-app';
 
-export function firmarToken(integranteId, config) {
-  return jwt.sign({}, config.jwtSecret, {
+export function firmarToken(integranteId, config, version = 0) {
+  return jwt.sign({ version }, config.jwtSecret, {
     algorithm: 'HS256', subject: String(integranteId), expiresIn: config.tokenTtlSeconds, issuer, audience,
   });
 }
@@ -14,7 +14,7 @@ export function firmarToken(integranteId, config) {
  * Deja el perfil en `req.integrante` para registrar quién crea o cobra cada pedido.
  */
 export function requerirAutenticacion({ db, config }) {
-  const buscar = db.prepare('SELECT id, nombre, correo FROM integrantes WHERE id = ? AND id = (SELECT MIN(id) FROM integrantes)');
+  const buscar = db.prepare('SELECT id, nombre, correo, version_sesion FROM integrantes WHERE id = ? AND id = (SELECT MIN(id) FROM integrantes)');
   return (req, res, next) => {
     const noAutorizado = () => res.status(401).set('WWW-Authenticate', 'Bearer')
       .json({ message: 'Sesión no válida o vencida. Inicia sesión nuevamente.' });
@@ -30,8 +30,8 @@ export function requerirAutenticacion({ db, config }) {
     const id = Number(claims.sub);
     if (!Number.isSafeInteger(id) || id < 1) return noAutorizado();
     const integrante = buscar.get(id);
-    if (!integrante) return noAutorizado();
-    req.integrante = { ...integrante };
+    if (!integrante || (claims.version ?? 0) !== integrante.version_sesion) return noAutorizado();
+    req.integrante = { id: integrante.id, nombre: integrante.nombre, correo: integrante.correo };
     return next();
   };
 }

@@ -97,6 +97,7 @@ export const MIGRACIONES = [
      END;
    END;`,
   'ALTER TABLE clientes ADD COLUMN ubicacion TEXT;',
+  `ALTER TABLE integrantes ADD COLUMN version_sesion INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function openDatabase(filename) {

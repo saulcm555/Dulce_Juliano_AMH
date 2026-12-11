@@ -5,6 +5,7 @@ import { fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-route
 import { router } from 'expo-router';
 import Layout from '../src/app/_layout';
 import Login from '../src/app/login';
+import Cuenta from '../src/app/cuenta';
 import { useSesion } from '../src/contexto/AccesoLocal';
 import { eliminarToken, guardarToken, obtenerToken } from '../src/servicios/tokenSesion';
 
@@ -31,7 +32,7 @@ function Publicaciones() {
 function DetallePedido() {
   return <Text>Detalle del pedido</Text>;
 }
-const routes = { _layout: Layout, index: Hoy, login: Login, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
+const routes = { _layout: Layout, index: Hoy, login: Login, cuenta: Cuenta, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -39,6 +40,21 @@ beforeEach(() => {
   obtenerToken.mockImplementation(async () => token);
   guardarToken.mockImplementation(async (value) => { token = value; });
   eliminarToken.mockImplementation(async () => { token = null; });
+});
+
+test('editar la cuenta guarda el token renovado y actualiza el perfil de la sesión', async () => {
+  token = 'token-anterior';
+  const nuevo = { ...perfil, nombre: 'Nombre actualizado' };
+  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, json: async () => perfil })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ usuario: nuevo, accessToken: 'token-nuevo' }) });
+  await renderRouter(routes, { initialUrl: '/' });
+  await screen.findByText('Buen día, Integrante de prueba');
+  await testRouter.push('/cuenta');
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), nuevo.nombre);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+  expect(await screen.findByText('Buen día, Nombre actualizado')).toBeTruthy();
+  expect(token).toBe('token-nuevo');
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PATCH', body: JSON.stringify({ nombre: nuevo.nombre }) });
 });
 afterEach(() => jest.restoreAllMocks());
 

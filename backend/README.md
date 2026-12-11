@@ -19,6 +19,7 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 | --- | --- |
 | `POST /auth/login` | `{correo, password}` → `{accessToken, tokenType, expiresIn}`. 30 intentos por IP cada 15 min. |
 | `GET /auth/me` | Perfil `{id, nombre, correo}` |
+| `PATCH /auth/me` | Actualiza `nombre`, `correo` o `nuevaPassword`. Para correo o contraseña exige `passwordActual`. Devuelve `{usuario, accessToken}`. Máximo 15 intentos por IP cada 15 min. |
 | `GET /clientes?busqueda=&pagina=&limite=` | Lista alfabética. Busca por nombre sin tildes o por teléfono. |
 | `POST /clientes` · `GET/PATCH/DELETE /clientes/{id}` | Nombre y teléfono obligatorios; `ubicacion` y `notas` (descripción) opcionales. Teléfono único (409). No se elimina un cliente con pedidos (409). |
 | `GET /pedidos?estado=&estadoPago=&clienteId=&desde=&hasta=&busqueda=&orden=&pagina=&limite=` | Ordenados por fecha de entrega. `estado` admite varios: `pendiente,en_proceso,listo`. |
@@ -43,6 +44,8 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 | 429 | Demasiados intentos de login |
 
 ## Reglas de negocio
+
+- **Edición de cuenta:** la nueva contraseña debe tener entre 12 y 256 caracteres. Cambiar correo o contraseña invalida los tokens anteriores; la app guarda el nuevo token para continuar la sesión actual. El nombre puede editarse sin pedir la contraseña. No cambia la cuenta propietaria ni los datos del negocio. Las migraciones se aplican al reiniciar la API.
 
 - **Dinero:** la API recibe y devuelve dólares con hasta 2 decimales; internamente se guardan centavos enteros. `montoPagado`, `saldoPendiente` y `estadoPago` se calculan a partir de los pagos, nunca se envían.
 - **Fechas:** ISO 8601 con zona (`2027-01-10T14:00:00-05:00`). Las respuestas vienen en UTC (`...Z`). La entrega debe ser futura al crear o cambiarla. Un pago puede tener fecha pasada, pero no futura.
