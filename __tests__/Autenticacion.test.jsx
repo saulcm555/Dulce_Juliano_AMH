@@ -144,7 +144,7 @@ test('mantiene la contraseña enmascarada e impide envíos repetidos', async () 
   expect(clave.props.secureTextEntry).toBe(true);
   await fireEvent.changeText(vista.getByLabelText('Tu correo'), perfil.correo);
   await fireEvent.changeText(clave, 'clave');
-  await fireEvent.press(vista.getByRole('button', { name: 'Entrar a mi negocio' }));
+  await fireEvent.press(vista.getByRole('button', { name: 'Entrar' }));
   await fireEvent.press(vista.getByRole('button', { name: 'Ingresando…' }));
   expect(onLogin).toHaveBeenCalledTimes(1);
   await act(async () => { completar(); });

@@ -51,7 +51,7 @@ test('un enlace directo privado pide login y entra a Hoy después de validar el 
   expect(screen).toHavePathname('/login');
   await fireEvent.changeText(screen.getByLabelText('Tu correo'), perfil.correo);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), 'clave');
-  await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByText('Buen día, Integrante de prueba');
   expect(screen).toHavePathname('/');
 });
@@ -85,7 +85,7 @@ test('logout desde una ruta privada elimina el historial privado y Atrás no lo 
   await waitFor(() => expect(screen).toHavePathname('/login'));
   expect(token).toBeNull();
   expect(testRouter.canGoBack()).toBe(false);
-  await fireEvent.press(screen.getByRole('button', { name: 'Entrar a mi negocio' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
   router.push('/publicaciones');
   await waitFor(() => expect(screen).toHavePathname('/login'));
   expect(screen).toHavePathname('/login');

@@ -27,19 +27,19 @@ export async function cargarEntregas() {
 export function RecordatoriosProvider({ children }) {
   const { estado, usuario } = useSesion();
   // Se desmonta al terminar la sesión: no conserva datos ni listeners de otra cuenta.
-  return estado === 'autenticado'
-    ? <RecordatoriosActivos key={usuario.id}>{children}</RecordatoriosActivos> : children;
+  if (estado !== 'autenticado') return children;
+  if (!Number.isSafeInteger(usuario?.id) || usuario.id < 1) return null;
+  return <RecordatoriosActivos key={usuario.id} usuarioId={usuario.id}>{children}</RecordatoriosActivos>;
 }
 
-function RecordatoriosActivos({ children }) {
-  const { usuario } = useSesion();
+function RecordatoriosActivos({ children, usuarioId }) {
   const consulta = useConsulta('recordatorios-entregas', cargarEntregas, { guardarSinConexion: true });
   const [habilitados, setHabilitados] = useState(null);
   const [revision, setRevision] = useState(0);
   const [ahora, setAhora] = useState(() => Date.now());
   const [dispositivo, setDispositivo] = useState({ cantidad: 0, permiso: null });
   const [error, setError] = useState('');
-  const bandeja = useBandejaNotificaciones(usuario.id, consulta.datos, ahora, revision);
+  const bandeja = useBandejaNotificaciones(usuarioId, consulta.datos, ahora, revision);
   const { borradas, marcarLeidas } = bandeja;
   useEffect(() => {
     let vigente = true;

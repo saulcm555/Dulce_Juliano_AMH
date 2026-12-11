@@ -58,6 +58,7 @@ export function AccesoLocal({ children }) {
       // conserva la sesión para que las pantallas sigan mostrando lo guardado sin conexión. Solo un
       // 401 de /auth/me la termina. Al abrir la app o al iniciar sesión sí se exige la validación.
       if (silencioso && error.status !== 401) return;
+      setEstado('cargando');
       setUsuario(null);
       if (error.status === 401) {
         try {
@@ -81,8 +82,8 @@ export function AccesoLocal({ children }) {
 
   const cerrarSesion = useCallback(async () => {
     generacion.current += 1;
-    setUsuario(null);
     setEstado('cargando');
+    setUsuario(null);
     try {
       await eliminarToken();
       await limpiarCache();

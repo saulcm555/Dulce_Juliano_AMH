@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Boton from '../components/Boton';
 import Campo from '../components/Campo';
@@ -41,12 +41,9 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
             resizeMode="contain"
             accessibilityLabel="Dulce Juliano"
           />
-          <View style={styles.presentacion}>
-            <Text style={styles.lema} accessibilityRole="header" maxFontSizeMultiplier={AMPLIACION_MAXIMA}>
-              Cada encargo, en su lugar.
-            </Text>
-            <Text style={styles.descripcion}>Organiza tus pedidos, clientes y entregas en un solo lugar.</Text>
-          </View>
+          <Text style={styles.titulo} accessibilityRole="header" maxFontSizeMultiplier={AMPLIACION_MAXIMA}>
+            Iniciar sesión
+          </Text>
 
           <Campo
             etiqueta="Tu correo"
@@ -73,14 +70,11 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
             </Text>
           ) : null}
           <Boton
-            texto={cargando ? 'Ingresando…' : 'Entrar a mi negocio'}
+            texto={cargando ? 'Ingresando…' : 'Entrar'}
             cargando={cargando}
             alPresionar={() => { void iniciarSesion(); }}
           />
 
-          <Text style={styles.ayuda}>
-            Si olvidaste tu contraseña, contacta al administrador del negocio. Accede a tu organizador personal de pedidos.
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -104,24 +98,13 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
   },
-  presentacion: {
-    gap: espacio.s,
-    marginBottom: espacio.s,
-  },
-  lema: {
+  titulo: {
     ...tipografia.titular,
     color: colores.texto,
-  },
-  descripcion: {
-    ...tipografia.cuerpo,
-    color: colores.textoSuave,
+    marginBottom: espacio.s,
   },
   error: {
     ...tipografia.cuerpo,
     color: colores.peligro,
-  },
-  ayuda: {
-    ...tipografia.apoyo,
-    color: colores.textoSuave,
   },
 });
