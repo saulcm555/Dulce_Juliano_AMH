@@ -50,6 +50,7 @@ export function aPedidoApi(fila) {
   return {
     id: fila.id,
     codigo: codigoDePedido(fila.id),
+    revision: fila.revision,
     cliente: { id: fila.cliente_id, nombreCompleto: fila.cliente_nombre, telefono: fila.cliente_telefono },
     especificaciones: {
       tipoProducto: fila.tipo_producto,
@@ -116,6 +117,12 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
     return fila;
   };
 
+  const comprobarRevision = (actual, revision) => {
+    if (revision !== undefined && String(actual.revision) !== revision) {
+      throw conflicto('El pedido cambió. Recarga el detalle antes de continuar.');
+    }
+  };
+
   const exigirFechaFutura = (fechaEntrega) => {
     if (Date.parse(fechaEntrega) <= reloj().getTime()) {
       throw datosInvalidos({ fechaEntrega: 'La fecha de entrega debe ser posterior al momento actual.' });
@@ -163,10 +170,11 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
       return detalle(id);
     },
 
-    actualizar(id, cuerpo) {
+    actualizar(id, cuerpo, revision) {
       const cambios = validar(cuerpo, REGLAS_PEDIDO, { parcial: true });
       transaccion(db, () => {
         const actual = obtenerFila(id);
+        comprobarRevision(actual, revision);
         if (esFinal(actual.estado)) throw conflicto(`Un pedido ${actual.estado} ya no se puede editar.`);
         if (cambios.fechaEntrega && cambios.fechaEntrega !== actual.fecha_entrega) exigirFechaFutura(cambios.fechaEntrega);
         if (cambios.clienteId) exigirCliente(cambios.clienteId);

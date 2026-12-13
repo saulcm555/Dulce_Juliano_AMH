@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
+import EditarPedido from '../../components/EditarPedido';
 import Boton from '../../components/Boton';
 import Campo from '../../components/Campo';
 import EstadoLista from '../../components/EstadoLista';
@@ -52,6 +53,7 @@ function confirmar(titulo, mensaje, textoAceptar, alAceptar) {
  */
 export default function DetallePedidoScreen({ id }) {
   const consulta = usePedido(id);
+  const [edicion, editar] = useState(null);
   const pedido = consulta.datos;
   const [token, setToken] = useState(/** @type {string | null} */ (null));
 
@@ -73,6 +75,8 @@ export default function DetallePedidoScreen({ id }) {
       refreshControl={<RefreshControl refreshing={consulta.actualizando} onRefresh={consulta.reintentar} tintColor={colores.acento} />}
     >
       <EstadoLista consulta={consulta} textoCargando="Cargando el pedido…" textoVacio="" />
+      {pedido && !esFinal(pedido.estado) ? <Boton texto="Editar pedido" variante="secundario" alPresionar={() => editar(pedido)} /> : null}
+      {edicion ? <EditarPedido pedido={edicion} alCerrar={() => editar(null)} recargar={consulta.reintentar} /> : null}
       {pedido ? <Contenido pedido={pedido} token={token} /> : null}
     </ScrollView>
   );

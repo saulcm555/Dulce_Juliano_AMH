@@ -48,8 +48,8 @@ const CAMPOS_NUEVO = [
  *   errores: Record<string, string>,
  *   deshabilitado?: boolean,
  *   alElegir: (cliente: ClienteElegido | null) => void,
- *   alCambiarModo: (esNuevo: boolean) => void,
- *   alCambiarNuevo: (campo: CampoClienteNuevo, texto: string) => void,
+ *   alCambiarModo?: (esNuevo: boolean) => void,
+ *   alCambiarNuevo?: (campo: CampoClienteNuevo, texto: string) => void,
  * }} props
  */
 export default function SelectorCliente({
@@ -108,7 +108,7 @@ export default function SelectorCliente({
       error={errores.clienteId}
       deshabilitado={deshabilitado}
       alElegir={alElegir}
-      alCrearNuevo={() => alCambiarModo(true)}
+      alCrearNuevo={alCambiarModo ? () => alCambiarModo(true) : undefined}
     />
   );
 }
@@ -162,14 +162,14 @@ function BuscadorClientes({ error, deshabilitado, alElegir, alCrearNuevo }) {
         ))}
       </View>
 
-      <Boton
+      {alCrearNuevo ? <Boton
         texto="Cliente nuevo"
         etiqueta="Registrar cliente nuevo"
         variante="secundario"
         icono="person-add-outline"
         alPresionar={alCrearNuevo}
         deshabilitado={deshabilitado}
-      />
+      /> : null}
     </View>
   );
 }

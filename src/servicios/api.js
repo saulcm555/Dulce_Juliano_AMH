@@ -86,11 +86,13 @@ function errorDesdeRespuesta(status, cuerpo) {
  *   consulta?: Record<string, unknown>,
  *   tiempoLimiteMs?: number,
  *   claveOperacion?: string,
+ *   revision?: number,
  * }} [opciones]
  */
 export async function solicitar(ruta, opciones = {}) {
   const { metodo = 'GET', token, cuerpo, formulario, consulta, tiempoLimiteMs = TIEMPO_LIMITE_MS } = opciones;
   const headers = /** @type {Record<string, string>} */ ({});
+  if (opciones.revision) headers['X-Revision'] = String(opciones.revision);
   if (opciones.claveOperacion) headers['Idempotency-Key'] = opciones.claveOperacion;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';

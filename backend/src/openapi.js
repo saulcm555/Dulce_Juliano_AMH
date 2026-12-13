@@ -7,6 +7,8 @@ const error = (description) => ({ description, ...json(ref('Error')) });
 const cuerpo = (schema) => ({ required: true, ...json(schema) });
 const ok = (description, schema) => ({ description, ...json(schema) });
 const sinContenido = { description: 'Hecho, sin contenido' };
+const revision = { name: 'X-Revision', in: 'header', description: 'Revisión del pedido al abrir el formulario. Si cambió devuelve 409.',
+  schema: { type: 'integer', minimum: 1 } };
 const claveOperacion = { name: 'Idempotency-Key', in: 'header', required: false,
   description: 'Reutilizar únicamente al repetir la misma operación. Con datos diferentes responde 409.',
   schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } };
@@ -121,7 +123,7 @@ export const openapi = {
         type: 'object',
         properties: {
           id: { type: 'integer', example: 1 },
-          codigo: { type: 'string', example: 'DJ-1001' },
+          codigo: { type: 'string', example: 'DJ-1001' }, revision: { type: 'integer', minimum: 1 },
           cliente: { type: 'object', properties: { id: { type: 'integer' }, nombreCompleto: { type: 'string' }, telefono: { type: 'string' } } },
           especificaciones: {
             type: 'object',
@@ -276,7 +278,7 @@ export const openapi = {
       parameters: [parametroId('id', 'Id del pedido')],
       get: { tags: ['Pedidos'], summary: 'Consultar un pedido con sus pagos', ...privado, responses: { 200: ok('Pedido', ref('DetallePedido')), ...errores, ...noExiste } },
       patch: {
-        tags: ['Pedidos'], summary: 'Actualizar datos del pedido', ...privado, requestBody: cuerpo(ref('CambiosPedido')),
+        parameters: [revision], tags: ['Pedidos'], summary: 'Actualizar datos del pedido', ...privado, requestBody: cuerpo(ref('CambiosPedido')),
         responses: { 200: ok('Pedido actualizado', ref('DetallePedido')), ...errores, ...noExiste, 409: error('Pedido finalizado o costo menor que lo pagado') },
       },
     },

@@ -101,3 +101,12 @@ describe('pedidos', () => {
     assert.equal(cancelado.body.montoPagado, 10);
   });
 });
+it('rechaza una edición desactualizada incluso si el reloj no avanzó', async () => {
+  const { body } = await entorno.crearPedido();
+  const editar = () => entorno.fetchCrudo('/pedidos/1', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Revision': String(body.revision) },
+    body: JSON.stringify({ sabor: 'Mora' }),
+  });
+  assert.equal((await editar()).status, 200);
+  assert.equal((await editar()).status, 409);
+});

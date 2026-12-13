@@ -221,3 +221,20 @@ export function leerFechaHora(dia, hora) {
   const existe = resultado.getFullYear() === anio && resultado.getMonth() === mes - 1 && resultado.getDate() === d;
   return existe ? resultado : null;
 }
+/** @param {import('../entidades/pedido').Pedido} pedido @returns {ValoresPedido} */
+export function valoresEdicion(pedido) {
+  return {
+    ...valoresIniciales(), ...pedido.especificaciones, cliente: pedido.cliente,
+    relleno: pedido.especificaciones.relleno ?? '', porciones: String(pedido.especificaciones.porciones),
+    notas: pedido.notas ?? '', fechaEntrega: new Date(pedido.fechaEntrega), costoTotal: String(pedido.costoTotal),
+  };
+}
+
+/** Compara la representación normalizada. Los campos opcionales vaciados se envían como null. */
+export function cambiosPedido(original, valores) {
+  const previo = armarDatosPedido(valoresEdicion(original)).pedido;
+  const actual = armarDatosPedido(valores).pedido;
+  return Object.fromEntries(Object.keys({ ...previo, ...actual })
+    .filter((campo) => campo !== 'anticipo' && previo[campo] !== actual[campo])
+    .map((campo) => [campo, actual[campo] ?? null]));
+}

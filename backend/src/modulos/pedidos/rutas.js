@@ -20,7 +20,7 @@ export function rutasPedidos({ pedidos, pagos }) {
   });
 
   router.get('/:id', (req, res) => res.json(pedidos.obtener(idPedido(req))));
-  router.patch('/:id', (req, res) => res.json(pedidos.actualizar(idPedido(req), req.body)));
+  router.patch('/:id', (req, res) => res.json(pedidos.actualizar(idPedido(req), req.body, req.get('X-Revision'))));
   router.patch('/:id/estado', (req, res) => res.json(pedidos.cambiarEstado(idPedido(req), req.body)));
 
   router.get('/:id/pagos', (req, res) => res.json(pagos.listar(idPedido(req))));

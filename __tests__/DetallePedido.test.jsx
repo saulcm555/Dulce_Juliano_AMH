@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { NegocioProvider } from '../src/contexto/NegocioContext';
 import DetallePedidoScreen from '../src/screens/admin/DetallePedidoScreen';
 import { ErrorApi } from '../src/servicios/api';
-import { anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
+import { actualizarPedido, anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
 import { obtenerFotoLocal } from '../src/servicios/fotosPedido';
 import { elegirImagen } from '../src/servicios/seleccionImagen';
 import { obtenerToken } from '../src/servicios/tokenSesion';
@@ -18,6 +18,7 @@ jest.mock('../src/servicios/pedidos', () => ({
   registrarPago: jest.fn(),
   cambiarEstadoPedido: jest.fn(),
   anularPago: jest.fn(),
+  actualizarPedido: jest.fn(),
   subirImagen: jest.fn(),
 }));
 jest.mock('../src/servicios/seleccionImagen', () => ({ elegirImagen: jest.fn() }));
@@ -31,7 +32,7 @@ const anticipo = {
 /** Pedido DJ-1001 de $35 con un anticipo de $20 (saldo $15). */
 function pedido(cambios = {}) {
   return {
-    id: 1, codigo: 'DJ-1001',
+    id: 1, revision: 3, codigo: 'DJ-1001',
     cliente: { id: 1, nombreCompleto: 'María Zambrano', telefono: '0991234567' },
     especificaciones: { tipoProducto: 'Pastel', sabor: 'Chocolate', relleno: 'Manjar', porciones: 20, diseno: 'Crema rosa' },
     fechaEntrega: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
@@ -253,4 +254,21 @@ describe('detalle del pedido', () => {
     await act(async () => { foto.props.onError({ nativeEvent: { error: 'decode' } }); });
     expect(screen.getByText('No se pudo cargar la foto. Revisa la conexión.')).toBeTruthy();
   });
+});
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@expo/ui/community/datetime-picker', () => ({ DateTimePicker: () => null }));
+jest.mock('../src/components/AvisoFeriado', () => () => null);
+
+test('la edición envía solo cambios y protege el importe cobrado', async () => {
+  obtenerPedido.mockResolvedValue(pedido());
+  await abrir();
+  await fireEvent.press(await screen.findByText('Editar pedido'));
+  expect(screen.getByLabelText('Sabor').props.value).toBe('Chocolate');
+  await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '5');
+  await fireEvent.press(screen.getByText('Guardar cambios'));
+  expect(actualizarPedido).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+  await fireEvent.changeText(screen.getByLabelText('Relleno (opcional)'), '');
+  await fireEvent.press(screen.getByText('Guardar cambios'));
+  expect(actualizarPedido).toHaveBeenCalledWith(1, { relleno: null }, 3);
 });

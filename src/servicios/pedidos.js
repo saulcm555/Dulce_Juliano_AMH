@@ -68,10 +68,11 @@ export function crearPedido(datos, cuentaId = undefined) {
  * Solo si no está entregado ni cancelado.
  * @param {number} id
  * @param {Partial<Omit<DatosPedido, 'anticipo'>>} cambios
+ * @param {number} [revision]
  * @returns {Promise<PedidoDetalle>}
  */
-export function actualizarPedido(id, cambios) {
-  return solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'PATCH', cuerpo: cambios });
+export function actualizarPedido(id, cambios, revision = undefined) {
+  return solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'PATCH', cuerpo: cambios, revision });
 }
 
 /**

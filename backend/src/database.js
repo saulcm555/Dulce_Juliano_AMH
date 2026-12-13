@@ -116,6 +116,16 @@ export const MIGRACIONES = [
      ruta TEXT NOT NULL, clave TEXT NOT NULL, huella TEXT NOT NULL, resultado INTEGER NOT NULL,
      PRIMARY KEY (integrante,ruta,clave)
    );`,
+  `ALTER TABLE pedidos ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+   CREATE TRIGGER nueva_revision AFTER UPDATE ON pedidos WHEN NEW.revision=OLD.revision BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.id;
+   END;
+   CREATE TRIGGER revision_cobro AFTER INSERT ON pagos BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.pedido_id;
+   END;
+   CREATE TRIGGER revision_anulacion AFTER UPDATE ON pagos BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.pedido_id;
+   END;`,
 ];
 
 export function openDatabase(filename) {
