@@ -1,147 +1,155 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import BotonPrincipal from '../../components/BotonPrincipal';
+import { Link } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Boton from '../../components/Boton';
 import Encabezado from '../../components/Encabezado';
+import EstadoLista from '../../components/EstadoLista';
+import ProximaEntrega from '../../components/ProximaEntrega';
 import TarjetaPedido from '../../components/TarjetaPedido';
-import Titulo from '../../components/Titulo';
+import { usePedidos } from '../../hooks/useDatosNegocio';
+import { ESTADOS_ACTIVOS } from '../../servicios/pedidos';
+import { colores, contenidoPantalla, espacio, presionado, tipografia } from '../../tema';
+import { filtrosDePestana } from '../../utils/filtrosPedidos';
+import { claveDelDia, formatoFechaLarga } from '../../utils/formato';
 
-const PROXIMO_PEDIDO = {
-  id: 'DJ-1048',
-  hora: '14:00 · Hoy',
-  cliente: 'María Zambrano',
-  producto: 'Pastel · Chocolate · 20 porciones',
-  detalle: 'Crema rosa; "Feliz cumple, Ana"',
-  estado: 'Pendiente',
-  saldo: 'Saldo $15,00',
-  registro: 'Registró Enny · WhatsApp',
-};
+/** Los dos pedidos por entregar más próximos, incluidos los atrasados. */
+const FILTRO_PROXIMOS = { estado: ESTADOS_ACTIVOS, limite: 2 };
 
 /**
  * @param {{
+ *   nombre: string,
  *   irAPedidos: () => void,
- *   alRegistrarPedido: () => void,
  *   alCerrarSesion: () => void,
+ *   alAbrirPedido?: (pedido: import('../../entidades/pedido').Pedido) => void,
  * }} props
  */
-export default function InicioScreens({ irAPedidos, alRegistrarPedido, alCerrarSesion }) {
+export default function InicioScreens({ nombre, irAPedidos, alCerrarSesion, alAbrirPedido }) {
+  const dia = claveDelDia(new Date());
+  const filtroHoy = useMemo(() => filtrosDePestana('Hoy', dia, ''), [dia]);
+  const hoy = usePedidos(filtroHoy);
+  const proximos = usePedidos(FILTRO_PROXIMOS);
+
+  const entregasHoy = hoy.datos?.paginacion.total;
+  const porElaborar = hoy.datos?.datos.filter((p) => p.estado === 'pendiente' || p.estado === 'en_proceso').length;
+  const [proximo, despues] = proximos.datos?.datos ?? [];
+
+  const recargar = () => {
+    hoy.reintentar();
+    proximos.reintentar();
+  };
+
   return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado titulo="Dulce Juliano" subtitulo="Trabajo en familia" alCerrarSesion={alCerrarSesion} />
-      <Titulo texto="Buen día, Enny" subtitulo="Martes 13 de octubre" />
+    <ScrollView
+      style={styles.pantalla}
+      contentContainerStyle={styles.contenido}
+      refreshControl={
+        <RefreshControl
+          refreshing={hoy.actualizando || proximos.actualizando}
+          onRefresh={recargar}
+          tintColor={colores.acento}
+        />
+      }
+    >
+      <Encabezado titulo={`Buen día, ${nombre}`} subtitulo={formatoFechaLarga(new Date())} alCerrarSesion={alCerrarSesion} />
 
       <View style={styles.resumen}>
-        <View style={styles.resumenItem}>
-          <Text style={styles.resumenEtiqueta}>Entregas hoy</Text>
-          <Text style={styles.resumenNumero}>3</Text>
-        </View>
-        <View style={styles.resumenItem}>
-          <Text style={styles.resumenEtiqueta}>Aún por elaborar</Text>
-          <Text style={[styles.resumenNumero, styles.numeroVino]}>2</Text>
-        </View>
+        <Conteo etiqueta="Entregas hoy" accesible="Entregas hoy" valor={entregasHoy} />
+        <View style={styles.separador} />
+        <Conteo etiqueta="Por elaborar hoy" accesible="Aún por elaborar hoy" valor={porElaborar} />
       </View>
+      {hoy.estado === 'error' ? <EstadoLista consulta={hoy} textoVacio="" /> : null}
 
-      <BotonPrincipal
-        texto="+ Registrar pedido"
-        estilo={styles.boton}
-        alPresionar={alRegistrarPedido}
+      <EstadoLista
+        consulta={proximos}
+        textoCargando="Buscando la próxima entrega…"
+        textoVacio="No hay pedidos por entregar."
       />
+      {proximo ? <ProximaEntrega pedido={proximo} alPresionar={alAbrirPedido} /> : null}
 
-      <View style={styles.filaTitulo}>
-        <Text style={styles.subtitulo}>Próxima entrega</Text>
-        <Pressable onPress={irAPedidos}>
-          <Text style={styles.enlace}>Ver pedidos</Text>
-        </Pressable>
-      </View>
-      <TarjetaPedido pedido={PROXIMO_PEDIDO} />
-
-      <Pressable style={styles.siguiente}>
-        <View style={styles.siguienteTextos}>
-          <Text style={styles.siguienteTitulo}>Después · 17:00</Text>
-          <Text style={styles.siguienteDetalle}>Bocaditos salados · 60 unidades</Text>
+      {despues ? (
+        <View>
+          <Text style={styles.titulo} accessibilityRole="header">Después</Text>
+          <TarjetaPedido pedido={despues} alPresionar={alAbrirPedido} />
         </View>
-        <Ionicons name="chevron-forward" size={22} color="#3B2A25" />
-      </Pressable>
+      ) : null}
+
+      <Boton texto="Ver todos los pedidos" variante="secundario" alPresionar={irAPedidos} />
+
+      <Link href="/publicaciones" asChild>
+        <Pressable style={styles.enlace} accessibilityRole="link" accessibilityLabel="Próximos feriados de Ecuador">
+          {({ pressed }) => (
+            <View style={[styles.filaEnlace, pressed && presionado]}>
+              <View style={styles.textosEnlace}>
+                <Text style={styles.tituloEnlace}>Próximos feriados de Ecuador</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colores.textoSuave} accessible={false} aria-hidden />
+            </View>
+          )}
+        </Pressable>
+      </Link>
     </ScrollView>
+  );
+}
+
+/** @param {{ etiqueta: string, accesible: string, valor?: number }} props */
+function Conteo({ etiqueta, accesible, valor }) {
+  return (
+    <View style={styles.conteo} accessible accessibilityLabel={`${accesible}: ${valor ?? 'cargando'}`}>
+      <Text style={styles.numero} maxFontSizeMultiplier={1.2}>{valor ?? '·'}</Text>
+      <Text style={styles.etiquetaConteo}>{etiqueta}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
-    backgroundColor: '#FDF8F5',
   },
   contenido: {
-    padding: 16,
+    ...contenidoPantalla,
+    paddingBottom: espacio.xl,
+    gap: espacio.xl,
   },
   resumen: {
     flexDirection: 'row',
-    backgroundColor: '#F7E5E9',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
+    gap: espacio.l,
   },
-  resumenItem: {
+  conteo: {
     flex: 1,
   },
-  resumenEtiqueta: {
-    fontSize: 13,
-    color: '#3B2A25',
+  separador: {
+    width: 1,
+    backgroundColor: colores.borde,
   },
-  resumenNumero: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-    marginTop: 4,
+  numero: {
+    ...tipografia.cifra,
+    color: colores.texto,
   },
-  numeroVino: {
-    color: '#8E3B4D',
+  etiquetaConteo: {
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
   },
-  boton: {
-    marginBottom: 24,
-  },
-  filaTitulo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  subtitulo: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#3B2A25',
+  titulo: {
+    ...tipografia.seccion,
+    color: colores.texto,
+    marginBottom: espacio.s,
   },
   enlace: {
-    fontSize: 14,
-    color: '#8E3B4D',
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
   },
-  siguiente: {
+  filaEnlace: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
+    gap: espacio.m,
+    paddingVertical: espacio.l,
   },
-  siguienteTextos: {
+  textosEnlace: {
     flex: 1,
   },
-  siguienteTitulo: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#3B2A25',
-  },
-  siguienteDetalle: {
-    fontSize: 14,
-    color: '#7A6A64',
-    marginTop: 4,
-  },
-  sincronizado: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sincronizadoTexto: {
-    fontSize: 13,
-    color: '#2E6B3F',
-    marginLeft: 10,
+  tituloEnlace: {
+    ...tipografia.cuerpoFuerte,
+    color: colores.texto,
   },
 });

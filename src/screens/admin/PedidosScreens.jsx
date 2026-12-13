@@ -1,131 +1,144 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import BotonPrincipal from '../../components/BotonPrincipal';
+import { useMemo, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import Boton from '../../components/Boton';
+import Campo from '../../components/Campo';
 import Encabezado from '../../components/Encabezado';
-import InputTexto from '../../components/InputTexto';
+import EstadoLista from '../../components/EstadoLista';
+import Pestanas from '../../components/Pestanas';
 import TarjetaPedido from '../../components/TarjetaPedido';
+import { usePedidos } from '../../hooks/useDatosNegocio';
+import { useValorDiferido } from '../../hooks/useValorDiferido';
+import { colores, contenidoPantalla, espacio, tipografia } from '../../tema';
+import { filtrosDePestana } from '../../utils/filtrosPedidos';
+import { claveDelDia, conMayuscula, contar, formatoDia } from '../../utils/formato';
 
-const FILTROS = ['Activos', 'Hoy', 'Historial'];
+/** @typedef {import('../../utils/filtrosPedidos').Filtro} Filtro */
+/** @typedef {import('../../entidades/pedido').Pedido} Pedido */
 
-const PEDIDOS = [
-  {
-    id: 'DJ-1048',
-    hora: '14:00 · Hoy',
-    cliente: 'María Zambrano',
-    producto: 'Pastel · Chocolate · 20 porciones',
-    detalle: 'Crema rosa; "Feliz cumple, Ana"',
-    estado: 'Pendiente',
-    saldo: 'Saldo $15,00',
-    registro: 'Registró Enny · WhatsApp',
-  },
-  {
-    id: 'DJ-1046',
-    hora: '17:00 · Hoy',
-    cliente: 'Diana Vera',
-    producto: 'Bocaditos · Salados · 60 unidades',
-    detalle: '30 empanaditas + 30 mini sánduches',
-    estado: 'Listo',
-    saldo: 'Pagado',
-    registro: 'Registró Enny · Teléfono',
-  },
-];
+const FILTROS = /** @type {{ valor: Filtro }[]} */ ([{ valor: 'Activos' }, { valor: 'Hoy' }, { valor: 'Historial' }]);
+const VACIO = {
+  Activos: 'No hay pedidos por entregar. Registra uno nuevo con el botón de abajo.',
+  Hoy: 'No hay entregas programadas para hoy.',
+  Historial: 'Todavía no hay pedidos entregados ni cancelados.',
+};
 
-/** @param {{ alRegistrarPedido: () => void, alCerrarSesion: () => void }} props */
-export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion }) {
+/** @param {Filtro} filtro @param {number} total */
+function textoConteo(filtro, total) {
+  if (filtro === 'Hoy') return `${contar(total, 'entrega', 'entregas')} para hoy · ordenadas por hora`;
+  if (filtro === 'Historial') return `${contar(total, 'pedido cerrado', 'pedidos cerrados')} · los más recientes primero`;
+  return `${contar(total, 'pedido activo', 'pedidos activos')} · ordenados por entrega`;
+}
+
+/** @param {Pedido} pedido */
+const diaDeEntrega = (pedido) => claveDelDia(new Date(pedido.fechaEntrega));
+
+/**
+ * @param {{
+ *   alRegistrarPedido: () => void,
+ *   alCerrarSesion: () => void,
+ *   alAbrirPedido?: (pedido: Pedido) => void,
+ * }} props
+ */
+export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAbrirPedido }) {
   const [busqueda, setBusqueda] = useState('');
-  const [filtro, setFiltro] = useState('Activos');
+  const [filtro, setFiltro] = useState(/** @type {Filtro} */ ('Activos'));
+  const busquedaDiferida = useValorDiferido(busqueda);
+  const dia = claveDelDia(new Date());
 
-  const texto = busqueda.trim().toLowerCase();
-  const visibles = PEDIDOS.filter(
-    (p) => p.cliente.toLowerCase().includes(texto) || p.id.toLowerCase().includes(texto)
+  const filtros = useMemo(() => filtrosDePestana(filtro, dia, busquedaDiferida), [filtro, dia, busquedaDiferida]);
+  const consulta = usePedidos(filtros);
+  const pedidos = consulta.datos?.datos ?? [];
+  const total = consulta.datos?.paginacion.total ?? 0;
+  const buscando = busquedaDiferida.trim() !== '';
+
+  const encabezado = (
+    <View style={styles.encabezado}>
+      <Encabezado titulo="Pedidos" alCerrarSesion={alCerrarSesion} />
+
+      <Campo
+        etiqueta="Buscar por cliente, producto, sabor o código"
+        placeholder="María, chocolate o DJ-1001"
+        valor={busqueda}
+        alCambiar={setBusqueda}
+        etiquetaAccesible="Buscar pedidos por cliente, producto, sabor o código"
+      />
+
+      <Pestanas opciones={FILTROS} elegida={filtro} alElegir={(elegida) => setFiltro(elegida)} etiqueta="Qué pedidos mostrar" />
+
+      {consulta.datos ? (
+        <Text style={styles.conteo}>
+          {textoConteo(filtro, total)}
+          {total > pedidos.length ? `. Se muestran ${pedidos.length}; usa el buscador para encontrar otros.` : ''}
+        </Text>
+      ) : null}
+
+      <EstadoLista
+        consulta={consulta}
+        textoCargando="Cargando pedidos…"
+        textoVacio={buscando ? 'Ningún pedido coincide con la búsqueda.' : VACIO[filtro]}
+      />
+    </View>
   );
 
-  return (
-    <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
-      <Encabezado
-        titulo="Pedidos"
-        subtitulo="Una lista para toda la familia"
-        alCerrarSesion={alCerrarSesion}
-      />
-
-      <Text style={styles.etiqueta}>Buscar por cliente, teléfono o código</Text>
-      <InputTexto placeholder="Nombre, teléfono o DJ-..." valor={busqueda} alCambiar={setBusqueda} />
-
-      <View style={styles.filtros}>
-        {FILTROS.map((nombre) => (
-          <Pressable
-            key={nombre}
-            style={[styles.filtro, filtro === nombre && styles.filtroActivo]}
-            onPress={() => setFiltro(nombre)}
-          >
-            <Text style={[styles.filtroTexto, filtro === nombre && styles.filtroTextoActivo]}>
-              {nombre}
-            </Text>
-          </Pressable>
-        ))}
+  /** El título del día va antes de su primer pedido. @param {{ item: Pedido, index: number }} fila */
+  const dibujarPedido = ({ item, index }) => {
+    const cambiaDia = index === 0 || diaDeEntrega(item) !== diaDeEntrega(pedidos[index - 1]);
+    return (
+      <View>
+        {cambiaDia ? (
+          <Text style={styles.dia} accessibilityRole="header">{conMayuscula(formatoDia(new Date(item.fechaEntrega)))}</Text>
+        ) : null}
+        <TarjetaPedido pedido={item} mostrarDia={false} alPresionar={alAbrirPedido} />
       </View>
+    );
+  };
 
-      <BotonPrincipal
-        texto="+ Registrar pedido"
-        estilo={styles.boton}
-        alPresionar={alRegistrarPedido}
+  return (
+    <View style={styles.pantalla}>
+      <FlatList
+        style={styles.pantalla}
+        contentContainerStyle={styles.contenido}
+        data={pedidos}
+        keyExtractor={(pedido) => String(pedido.id)}
+        renderItem={dibujarPedido}
+        ListHeaderComponent={encabezado}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshing={consulta.actualizando}
+        onRefresh={consulta.reintentar}
       />
-
-      <Text style={styles.conteo}>{visibles.length} pedidos activos · ordenados por entrega</Text>
-
-      {visibles.map((pedido) => (
-        <TarjetaPedido key={pedido.id} pedido={pedido} />
-      ))}
-    </ScrollView>
+      <View style={styles.pie}>
+        <Boton texto="Registrar pedido" icono="add" alPresionar={alRegistrarPedido} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
-    backgroundColor: '#FDF8F5',
   },
   contenido: {
-    padding: 16,
+    ...contenidoPantalla,
+    paddingBottom: espacio.xl,
   },
-  etiqueta: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#3B2A25',
-    marginBottom: 8,
-  },
-  filtros: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  filtro: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8D9D3',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginRight: 8,
-  },
-  filtroActivo: {
-    backgroundColor: '#F7E5E9',
-    borderColor: '#8E3B4D',
-  },
-  filtroTexto: {
-    fontSize: 15,
-    color: '#3B2A25',
-  },
-  filtroTextoActivo: {
-    color: '#8E3B4D',
-    fontWeight: 'bold',
-  },
-  boton: {
-    marginBottom: 12,
+  encabezado: {
+    gap: espacio.l,
   },
   conteo: {
-    fontSize: 13,
-    color: '#7A6A64',
-    marginBottom: 12,
+    ...tipografia.apoyo,
+    color: colores.textoSuave,
+  },
+  dia: {
+    ...tipografia.seccion,
+    color: colores.acento,
+    marginTop: espacio.xl,
+    marginBottom: espacio.s,
+  },
+  pie: {
+    ...contenidoPantalla,
+    paddingVertical: espacio.m,
+    borderTopWidth: 1,
+    borderTopColor: colores.borde,
   },
 });
