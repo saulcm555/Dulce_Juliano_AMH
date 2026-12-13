@@ -48,6 +48,7 @@ export function Navegacion() {
       </Stack.Protected>
       <Stack.Protected guard={estado === 'sin-sesion'}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
       </Stack.Protected>
     </Stack>
   );

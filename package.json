@@ -63,8 +63,8 @@
       "<rootDir>/jest.setup.js"
     ],
     "testMatch": [
-      "<rootDir>/__tests__/**/*.test.js",
-      "<rootDir>/__tests__/**/*.test.jsx"
+      "**/__tests__/**/*.test.js",
+      "**/__tests__/**/*.test.jsx"
     ]
   },
   "private": true

@@ -7,11 +7,18 @@ import { autenticar, consultarPerfil } from '../servicios/autenticacion';
 import { eliminarToken, guardarToken, obtenerToken } from '../servicios/tokenSesion';
 import { configurarPresentacionNotificaciones, cancelarRecordatorios } from '../servicios/notificaciones';
 
-/** Borra lo que el teléfono guardó del negocio: consultas sin conexión y fotos descargadas. */
-async function limpiarCache() {
-  await cancelarRecordatorios();
-  await limpiarConsultas();
-  limpiarFotosDescargadas();
+// Un fallo de avisos no debe impedir retirar las credenciales ni borrar los datos privados.
+async function limpiarDispositivo(conToken = true) {
+  const tareas = [limpiarConsultas, limpiarFotosDescargadas];
+  if (conToken) tareas.push(eliminarToken);
+  const resultados = await Promise.allSettled(tareas.map(async (limpiar) => limpiar()));
+  try {
+    await cancelarRecordatorios();
+  } catch {
+    // El siguiente arranque sin sesión o la sincronización de entregas volverá a intentarlo.
+    console.warn('Quedaron recordatorios pendientes de cancelar.');
+  }
+  if (resultados.some((r) => r.status === 'rejected')) throw new Error('Limpieza incompleta.');
 }
 
 export const CierreSesionContext = createContext(/** @type {(() => Promise<void>) | undefined} */ (undefined));
@@ -40,7 +47,14 @@ export function AccesoLocal({ children }) {
       if (!silencioso) setEstado('cargando');
       if (!token) {
         // Sin sesión no debe quedar información del negocio guardada en el teléfono.
-        await limpiarCache();
+        try { await limpiarDispositivo(false); }
+        catch {
+          if (actual === generacion.current) {
+            setEstado('error-cierre');
+            setMensaje('Reintenta para limpiar los datos de la última sesión.');
+          }
+          return;
+        }
         if (actual !== generacion.current) return;
         setUsuario(null);
         setMensaje(antigua ? 'Por seguridad, vuelve a ingresar.' : '');
@@ -63,8 +77,7 @@ export function AccesoLocal({ children }) {
       setUsuario(null);
       if (error.status === 401) {
         try {
-          await eliminarToken();
-          await limpiarCache();
+          await limpiarDispositivo();
           if (actual !== generacion.current) return;
           setMensaje('Tu sesión terminó. Inicia sesión nuevamente.');
           setEstado('sin-sesion');
@@ -86,8 +99,7 @@ export function AccesoLocal({ children }) {
     setEstado('cargando');
     setUsuario(null);
     try {
-      await eliminarToken();
-      await limpiarCache();
+      await limpiarDispositivo();
       setMensaje('Sesión cerrada.');
       setEstado('sin-sesion');
     } catch {

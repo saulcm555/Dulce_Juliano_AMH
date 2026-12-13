@@ -10,7 +10,7 @@ import { elegirImagen } from '../src/servicios/seleccionImagen';
 import { obtenerToken } from '../src/servicios/tokenSesion';
 import { ACCIONES_ESTADO, motivoBloqueoEstado, validarAbono, validarMotivo } from '../src/utils/detallePedido';
 
-jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
+jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ usuario: { id: 7, rol: 'admin' }, validarSesion: jest.fn() }) }));
 jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn() }));
 jest.mock('../src/servicios/pedidos', () => ({
   ...jest.requireActual('../src/servicios/pedidos'),
@@ -190,9 +190,9 @@ describe('detalle del pedido', () => {
     obtenerPedido.mockResolvedValue(pedido({ imagenes: { referencia: '/pedidos/1/imagenes/referencia', comprobante: null } }));
     await abrir();
     const imagen = await screen.findByLabelText('Referencia del pastel');
-    expect(obtenerFotoLocal).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'referencia', 'token-prueba');
+    expect(obtenerFotoLocal).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'referencia', 'token-prueba', 7);
     expect(imagen.props.source).toEqual({ uri: expect.stringMatching(/^file:\/\/\/cache\/fotos-pedidos\/pedido-1-referencia/) });
-    expect(obtenerFotoLocal).not.toHaveBeenCalledWith(expect.anything(), 'comprobante', expect.anything());
+    expect(obtenerFotoLocal).not.toHaveBeenCalledWith(expect.anything(), 'comprobante', expect.anything(), 7);
     expect(screen.getByText('Comprobante de pago')).toBeTruthy();
     expect(screen.getByText('Sin foto.')).toBeTruthy();
   });

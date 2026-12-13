@@ -4,6 +4,7 @@ import { Link } from 'expo-router';
 import { fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import Layout from '../src/app/_layout';
+import Registro from '../src/app/registro';
 import Login from '../src/app/login';
 import Cuenta from '../src/app/cuenta';
 import { useSesion } from '../src/contexto/AccesoLocal';
@@ -32,7 +33,7 @@ function Publicaciones() {
 function DetallePedido() {
   return <Text>Detalle del pedido</Text>;
 }
-const routes = { _layout: Layout, index: Hoy, login: Login, cuenta: Cuenta, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
+const routes = { _layout: Layout, index: Hoy, login: Login, registro: Registro, cuenta: Cuenta, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -106,4 +107,19 @@ test('logout desde una ruta privada elimina el historial privado y Atrás no lo 
   await waitFor(() => expect(screen).toHavePathname('/login'));
   expect(screen).toHavePathname('/login');
   expect(screen.queryByText('Cerrar desde guía')).toBeNull();
+});
+test('el alta por invitación vuelve al login sin conceder una sesión', async () => {
+  const llamada = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, status: 201, json: async () => perfil });
+  await renderRouter(routes, { initialUrl: '/login' });
+  await fireEvent.press(await screen.findByText('Crear cuenta con invitación'));
+  await screen.findByLabelText('Nombre');
+  for (const [campo, valor] of [['Nombre','Ana'],['Correo','ANA@example.test'],['Nueva contraseña','clave-ejemplo-123'],['Código de invitación','invitacion-123']]) {
+    await fireEvent.changeText(screen.getByLabelText(campo), valor);
+  }
+  await fireEvent.press(screen.getByText('Registrarme'));
+  await screen.findByText(/Cuenta creada/);
+  expect(llamada.mock.calls[0][0]).toMatch(/auth\/registro$/);
+  await fireEvent.press(screen.getByText('Volver al inicio de sesión'));
+  await screen.findByLabelText('Tu correo');
+  expect(testRouter.canGoBack()).toBe(false);
 });

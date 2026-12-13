@@ -70,12 +70,10 @@ export async function leerDeCache(clave) {
   }
 }
 
-/** Borra todas las consultas guardadas. Nunca lanza. */
+/** Propaga un fallo de borrado para poder reintentar el cierre. */
 export function limpiarCache() {
   return enFila(async () => {
     const claves = (await AsyncStorage.getAllKeys()).filter((clave) => clave.startsWith(PREFIJO_CACHE));
     await AsyncStorage.multiRemove([...claves, CLAVE_INDICE_CACHE]);
-  }).catch((error) => {
-    console.warn('No se pudo borrar la información guardada sin conexión:', error);
   });
 }

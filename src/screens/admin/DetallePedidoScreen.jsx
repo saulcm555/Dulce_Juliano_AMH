@@ -8,6 +8,7 @@ import EstadoLista from '../../components/EstadoLista';
 import EtiquetaEstado from '../../components/EtiquetaEstado';
 import Opciones from '../../components/Opciones';
 import Seccion from '../../components/Seccion';
+import { useSesion } from '../../contexto/AccesoLocal';
 import { useNegocio } from '../../contexto/NegocioContext';
 import { usePedido } from '../../hooks/useDatosNegocio';
 import { obtenerFotoLocal } from '../../servicios/fotosPedido';
@@ -202,6 +203,7 @@ function CambioEstado({ pedido, ocupado, alCambiar }) {
 
 /** @param {{ pedido: PedidoDetalle }} props */
 function Pagos({ pedido }) {
+  const administra = useSesion()?.usuario?.rol === 'admin';
   const { registrarPago, anularPago } = useNegocio();
   const [monto, setMonto] = useState('');
   const [metodo, setMetodo] = useState(/** @type {MetodoPago} */ ('efectivo'));
@@ -267,7 +269,7 @@ function Pagos({ pedido }) {
               <Text style={styles.suave}>Motivo: {pago.anulacion.motivo} ({pago.anulacion.anuladoPor.nombre})</Text>
             ) : null}
 
-            {!anulado && admitePagos && anulando !== pago.id ? (
+            {administra && !anulado && admitePagos && anulando !== pago.id ? (
               <Boton
                 texto="Anular pago"
                 etiqueta={`Anular pago de ${formatoDinero(pago.monto)}`}
@@ -281,7 +283,7 @@ function Pagos({ pedido }) {
               />
             ) : null}
 
-            {anulando === pago.id ? (
+            {administra && anulando === pago.id ? (
               <View style={styles.anulacion}>
                 <Campo
                   etiqueta="Motivo de la anulación"
@@ -368,6 +370,7 @@ function Imagenes({ pedido, token }) {
  * @param {{ pedido: PedidoDetalle, tipo: import('../../entidades/pedido').TipoImagen, token: string | null }} props
  */
 function Foto({ pedido, tipo, token }) {
+  const cuenta = useSesion()?.usuario?.id;
   const { ejecutar } = useNegocio();
   const [intento, setIntento] = useState(0);
   const [subiendo, setSubiendo] = useState(false);
@@ -383,7 +386,7 @@ function Foto({ pedido, tipo, token }) {
   useEffect(() => {
     if (!clave) return undefined;
     let vigente = true;
-    obtenerFotoLocal(pedido, tipo, token)
+    obtenerFotoLocal(pedido, tipo, token, cuenta)
       .then((uri) => {
         if (vigente) setDescarga({ clave, uri, fallo: false });
       })

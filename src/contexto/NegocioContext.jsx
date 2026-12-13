@@ -11,6 +11,7 @@ import { useSesion } from './AccesoLocal';
 
 /**
  * @typedef {Object} ValorNegocio
+ * @property {number} cuentaId
  * @property {number} version - Sube después de cada cambio guardado; las consultas abiertas se recargan.
  * @property {(error: unknown) => void} revisarErrorSesion - Ante un 401 confirma la sesión y, si venció, vuelve al login.
  * @property {<T>(accion: () => Promise<T>) => Promise<T>} ejecutar - Corre un cambio y recarga las consultas si sale bien.
@@ -73,6 +74,7 @@ export function NegocioProvider({ children, alSesionVencida }) {
 
   const valor = useMemo(() => /** @type {ValorNegocio} */ ({
     version,
+    cuentaId: sesion?.usuario?.id ?? 0,
     revisarErrorSesion,
     ejecutar,
     crearCliente: (datos) => ejecutar(() => servicioClientes.crearCliente(datos)),
@@ -81,7 +83,7 @@ export function NegocioProvider({ children, alSesionVencida }) {
     registrarPago: (pedidoId, datos) => ejecutar(() => servicioPedidos.registrarPago(pedidoId, datos)),
     anularPago: (pedidoId, pagoId, motivo) => ejecutar(() => servicioPedidos.anularPago(pedidoId, pagoId, motivo)),
     registrarPedido,
-  }), [version, revisarErrorSesion, ejecutar, registrarPedido]);
+  }), [version, sesion?.usuario?.id, revisarErrorSesion, ejecutar, registrarPedido]);
 
   return <NegocioContext.Provider value={valor}>{children}</NegocioContext.Provider>;
 }

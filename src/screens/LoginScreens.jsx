@@ -5,7 +5,7 @@ import Boton from '../components/Boton';
 import Campo from '../components/Campo';
 import { AMPLIACION_MAXIMA, colores, contenidoPantalla, espacio, tipografia } from '../tema';
 
-export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
+export default function LoginScreens({ onLogin, mensajeSesion = '', alRegistrarse = undefined }) {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -75,6 +75,9 @@ export default function LoginScreens({ onLogin, mensajeSesion = '' }) {
             alPresionar={() => { void iniciarSesion(); }}
           />
 
+          {alRegistrarse ? (
+            <Boton texto="Crear cuenta con invitación" variante="secundario" deshabilitado={cargando} alPresionar={alRegistrarse} />
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -11,6 +11,7 @@ export const MENSAJE_SESION_TERMINADA = 'Tu sesión terminó. Inicia sesión nue
 const MENSAJES_POR_ESTADO = {
   400: 'Revisa los datos enviados.',
   401: MENSAJE_SESION_TERMINADA,
+  403: 'No tienes permiso para esta acción.',
   404: 'No encontramos lo que buscas. Puede que se haya eliminado.',
   409: 'No se pudo completar la acción por una regla del negocio.',
   413: 'La imagen supera el tamaño permitido.',
