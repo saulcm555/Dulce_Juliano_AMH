@@ -32,7 +32,7 @@ describe('cliente existente', () => {
       clienteNuevo: null, pedido, imagenes: { referencia, comprobante },
     });
     expect(crearCliente).not.toHaveBeenCalled();
-    expect(crearPedido).toHaveBeenCalledWith(pedido);
+    expect(crearPedido).toHaveBeenCalledWith(pedido, undefined);
     expect(subirImagen.mock.calls).toEqual([[9, 'referencia', referencia], [9, 'comprobante', comprobante]]);
     expect(resultado).toEqual({ status: 201, pedido: creado, imagenesFallidas: [] });
   });
@@ -59,9 +59,9 @@ describe('cliente nuevo', () => {
     crearCliente.mockResolvedValueOnce(clienteCreado);
     const alCrearCliente = jest.fn();
     await registrarPedido({ clienteNuevo, pedido: { ...pedido, clienteId: null }, imagenes: sinImagenes }, { alCrearCliente });
-    expect(crearCliente).toHaveBeenCalledWith(clienteNuevo);
+    expect(crearCliente).toHaveBeenCalledWith(clienteNuevo, undefined);
     expect(alCrearCliente).toHaveBeenCalledWith(clienteCreado);
-    expect(crearPedido).toHaveBeenCalledWith({ ...pedido, clienteId: 12 });
+    expect(crearPedido).toHaveBeenCalledWith({ ...pedido, clienteId: 12 }, undefined);
   });
 
   test('avisa el cliente creado aunque después falle el pedido, para no crearlo dos veces', async () => {

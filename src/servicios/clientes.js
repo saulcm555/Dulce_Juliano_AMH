@@ -21,9 +21,10 @@ export function obtenerCliente(id) {
  * Un teléfono repetido responde 409 con el mensaje para mostrar.
  * @param {DatosCliente} datos
  * @returns {Promise<Cliente>}
+ * @param {number} [cuentaId]
  */
-export function crearCliente(datos) {
-  return solicitarConSesion('/clientes', { metodo: 'POST', cuerpo: datos });
+export function crearCliente(datos, cuentaId = undefined) {
+  return solicitarConSesion('/clientes', { metodo: 'POST', cuerpo: datos, cuentaId });
 }
 
 /** @param {number} id @param {Partial<DatosCliente>} cambios @returns {Promise<Cliente>} */

@@ -58,9 +58,10 @@ export function obtenerPedido(id) {
  * Crea el pedido y, si llega `anticipo`, lo registra en la misma transacción.
  * @param {DatosPedido} datos
  * @returns {Promise<PedidoDetalle>}
+ * @param {number} [cuentaId]
  */
-export function crearPedido(datos) {
-  return solicitarConSesion('/pedidos', { metodo: 'POST', cuerpo: datos });
+export function crearPedido(datos, cuentaId = undefined) {
+  return solicitarConSesion('/pedidos', { metodo: 'POST', cuerpo: datos, cuentaId });
 }
 
 /**
@@ -93,9 +94,10 @@ export function listarPagos(pedidoId) {
  * @param {number} pedidoId
  * @param {DatosPago} datos
  * @returns {Promise<Pago>}
+ * @param {number} [cuentaId]
  */
-export function registrarPago(pedidoId, datos) {
-  return solicitarConSesion(`/pedidos/${segmento(pedidoId)}/pagos`, { metodo: 'POST', cuerpo: datos });
+export function registrarPago(pedidoId, datos, cuentaId = undefined) {
+  return solicitarConSesion(`/pedidos/${segmento(pedidoId)}/pagos`, { metodo: 'POST', cuerpo: datos, cuentaId });
 }
 
 /**

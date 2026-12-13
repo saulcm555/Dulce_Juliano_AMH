@@ -104,7 +104,7 @@ describe('detalle del pedido', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Transferencia' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Registrar abono' }));
 
-    expect(registrarPago).toHaveBeenCalledWith(1, { monto: 15, metodo: 'transferencia' });
+    expect(registrarPago).toHaveBeenCalledWith(1, { monto: 15, metodo: 'transferencia' }, 7);
     expect(await screen.findByText('Pedido pagado por completo.')).toBeTruthy();
     expect(screen.getByText('Liquidación · Transferencia')).toBeTruthy();
     expect(obtenerPedido).toHaveBeenCalledTimes(2);

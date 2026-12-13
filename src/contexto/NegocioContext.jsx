@@ -37,6 +37,7 @@ const NegocioContext = createContext(/** @type {ValorNegocio | null} */ (null));
  */
 export function NegocioProvider({ children, alSesionVencida }) {
   const sesion = useSesion();
+  const cuentaId = sesion?.usuario?.id;
   const validarSesion = sesion?.validarSesion;
   const [version, setVersion] = useState(0);
 
@@ -60,6 +61,7 @@ export function NegocioProvider({ children, alSesionVencida }) {
 
   const registrarPedido = useCallback(async (registro, opciones = {}) => {
     const resultado = await ejecutar(() => registrarPedidoCompleto(registro, {
+      cuentaId,
       alCrearCliente: (cliente) => {
         opciones.alCrearCliente?.(cliente);
         // El cliente ya existe aunque el pedido falle después: las listas deben mostrarlo.
@@ -70,20 +72,20 @@ export function NegocioProvider({ children, alSesionVencida }) {
     const sesionVencida = resultado.imagenesFallidas.find((fallida) => fallida.status === 401);
     if (sesionVencida) revisarErrorSesion(sesionVencida);
     return resultado;
-  }, [ejecutar, revisarErrorSesion]);
+  }, [cuentaId, ejecutar, revisarErrorSesion]);
 
   const valor = useMemo(() => /** @type {ValorNegocio} */ ({
     version,
-    cuentaId: sesion?.usuario?.id ?? 0,
+    cuentaId: cuentaId ?? 0,
     revisarErrorSesion,
     ejecutar,
-    crearCliente: (datos) => ejecutar(() => servicioClientes.crearCliente(datos)),
-    crearPedido: (datos) => ejecutar(() => servicioPedidos.crearPedido(datos)),
+    crearCliente: (datos) => ejecutar(() => servicioClientes.crearCliente(datos, cuentaId)),
+    crearPedido: (datos) => ejecutar(() => servicioPedidos.crearPedido(datos, cuentaId)),
     cambiarEstadoPedido: (id, estado) => ejecutar(() => servicioPedidos.cambiarEstadoPedido(id, estado)),
-    registrarPago: (pedidoId, datos) => ejecutar(() => servicioPedidos.registrarPago(pedidoId, datos)),
+    registrarPago: (pedidoId, datos) => ejecutar(() => servicioPedidos.registrarPago(pedidoId, datos, cuentaId)),
     anularPago: (pedidoId, pagoId, motivo) => ejecutar(() => servicioPedidos.anularPago(pedidoId, pagoId, motivo)),
     registrarPedido,
-  }), [version, sesion?.usuario?.id, revisarErrorSesion, ejecutar, registrarPedido]);
+  }), [version, cuentaId, revisarErrorSesion, ejecutar, registrarPedido]);
 
   return <NegocioContext.Provider value={valor}>{children}</NegocioContext.Provider>;
 }
