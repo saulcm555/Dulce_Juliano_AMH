@@ -33,7 +33,7 @@ function Publicaciones() {
 function DetallePedido() {
   return <Text>Detalle del pedido</Text>;
 }
-const routes = { _layout: Layout, index: Hoy, login: Login, registro: Registro, cuenta: Cuenta, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
+const routes = { _layout: Layout, index: Hoy, login: Login, registro: Registro, cuenta: Cuenta, notificaciones: Hoy, ajustes: Hoy, publicaciones: Publicaciones, 'pedido/[id]': DetallePedido };
 
 beforeEach(() => {
   jest.clearAllMocks();

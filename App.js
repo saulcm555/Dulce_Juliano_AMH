@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import MenuInferior from './src/components/MenuInferior';
+import MenuInferior, { validarPestana } from './src/components/MenuInferior';
 import RegistroPedido from './src/components/RegistroPedido';
 import { CierreSesionContext, useSesion } from './src/contexto/AccesoLocal';
 import ClientesScreen from './src/screens/admin/ClientesScreen';
@@ -15,7 +15,9 @@ import { colores } from './src/tema';
 export default function App() {
   const cerrarSesion = useContext(CierreSesionContext);
   const { usuario } = useSesion();
-  const [pantallaActual, setPantallaActual] = useState('Hoy');
+  const { tab } = useLocalSearchParams();
+  const pantallaActual = validarPestana(tab);
+  const setPantallaActual = (pantalla) => router.setParams({ tab: pantalla });
   const [registroAbierto, setRegistroAbierto] = useState(false);
 
   const abrirRegistro = () => setRegistroAbierto(true);

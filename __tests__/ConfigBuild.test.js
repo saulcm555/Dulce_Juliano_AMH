@@ -20,3 +20,11 @@ test('preview incorpora el archivo Firebase del entorno', () => {
   expect(resultado.status).toBe(0);
   expect(resultado.stdout.trim()).toBe('/temporal/firebase.json');
 });
+test('el perfil interno permite avisos locales sin exigir un archivo de Firebase', () => {
+  const resultado = spawnSync(process.execPath, ['-e', `
+    const config = require('./app.config')({ config: require('./app.json').expo });
+    const plugin = config.plugins.find((p) => p[0] === 'expo-build-properties');
+    if (!plugin[1].android.usesCleartextTraffic || config.android.versionCode < 4) process.exit(1);
+  `], { env: { ...process.env, EAS_BUILD_PROFILE: 'preview-local', ALLOW_LOCAL_HTTP: '1' } });
+  expect(resultado.status).toBe(0);
+});

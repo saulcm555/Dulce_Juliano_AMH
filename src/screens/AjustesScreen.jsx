@@ -35,6 +35,7 @@ export default function Ajustes() {
         <Text accessibilityRole="header" style={styles.titulo}>Cuenta</Text>
         <Dato icono="person-outline" etiqueta="Nombre" valor={usuario?.nombre} />
         <Dato icono="mail-outline" etiqueta="Correo electrónico" valor={usuario?.correo} />
+        <Dato icono="people-outline" etiqueta="Permisos" valor={usuario?.rol === 'admin' ? 'Administración' : 'Personal'} />
         <Boton texto="Editar perfil" icono="create-outline" variante="texto" estilo={styles.accion} alPresionar={() => router.push('/cuenta')} />
         <Boton texto="Cambiar contraseña" icono="lock-closed-outline" variante="texto" estilo={styles.accion} alPresionar={() => router.push('/cuenta?modo=clave')} />
       </View>

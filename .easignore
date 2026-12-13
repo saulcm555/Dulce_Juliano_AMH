@@ -70,14 +70,14 @@ backend/
 
 # Archivos de trabajo y skills personales fuera de la compilación.
 /.agents/
+/.claude/
 /docs/
 /__tests__/
 /output/
 /tmp/
 *.apk
 
-# Configuración cliente de Firebase requerida por Android (sin claves de servidor).
-!/google-services.json
+# Firebase se proporciona mediante el entorno si se habilita el envío remoto.
 # Planes locales de la entrega final
 /PLAN_LOCAL_ENTREGA_FINAL.md
 /PENDIENTES_ENTREGA_FINAL.md
