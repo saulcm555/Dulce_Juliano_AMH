@@ -1,3 +1,4 @@
+import { crearUnaVez } from '../../compartido/operaciones.js';
 import { ESTADOS_PAGO, ESTADOS_PEDIDO, esFinal, METODOS_PAGO, TRANSICIONES } from '../../compartido/estados.js';
 import { normalizarBusqueda } from '../../compartido/texto.js';
 import { transaccion } from '../../database.js';
@@ -138,17 +139,17 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
     obtener: detalle,
 
     /** Crea el pedido y, si llega, su anticipo en la misma transacción: o se guardan ambos o ninguno. */
-    crear(cuerpo, integrante) {
+    crear(cuerpo, integrante, clave) {
       const esObjeto = cuerpo !== null && typeof cuerpo === 'object' && !Array.isArray(cuerpo);
       const { anticipo: anticipoCrudo, ...resto } = esObjeto ? cuerpo : {};
       const datos = validar(esObjeto ? resto : cuerpo, REGLAS_PEDIDO);
       const anticipo = validarAnticipo(anticipoCrudo);
-      exigirFechaFutura(datos.fechaEntrega);
-      exigirCliente(datos.clienteId);
-      if (anticipo && anticipo.monto > datos.costoTotal) {
-        throw datosInvalidos({ anticipo: 'El anticipo no puede superar el costo total.' });
-      }
-      const id = transaccion(db, () => {
+      const id = crearUnaVez(db, { integrante, ruta: 'pedidos', clave, datos: { ...datos, anticipo } }, () => {
+        exigirFechaFutura(datos.fechaEntrega);
+        exigirCliente(datos.clienteId);
+        if (anticipo && anticipo.monto > datos.costoTotal) {
+          throw datosInvalidos({ anticipo: 'El anticipo no puede superar el costo total.' });
+        }
         const nuevoId = repositorio.insertar({
           ...aColumnas(datos),
           relleno: datos.relleno ?? null,

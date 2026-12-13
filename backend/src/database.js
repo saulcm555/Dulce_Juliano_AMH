@@ -102,6 +102,20 @@ export const MIGRACIONES = [
    ALTER TABLE integrantes ADD COLUMN activo INTEGER NOT NULL DEFAULT 0 CHECK(activo IN (0,1));
    UPDATE integrantes SET rol='admin', activo=1 WHERE id=(SELECT MIN(id) FROM integrantes);
    UPDATE integrantes SET version_sesion=version_sesion+1 WHERE activo=0;`,
+  `CREATE TABLE secuencias (entidad TEXT PRIMARY KEY, ultimo INTEGER NOT NULL);
+   INSERT INTO secuencias SELECT 'pedidos', COALESCE(MAX(id),0) FROM pedidos;
+   INSERT INTO secuencias SELECT 'clientes', COALESCE(MAX(id),0) FROM clientes;
+   CREATE TRIGGER id_pedido AFTER INSERT ON pedidos BEGIN
+     UPDATE secuencias SET ultimo=MAX(ultimo,NEW.id) WHERE entidad='pedidos';
+   END;
+   CREATE TRIGGER id_cliente AFTER INSERT ON clientes BEGIN
+     UPDATE secuencias SET ultimo=MAX(ultimo,NEW.id) WHERE entidad='clientes';
+   END;
+   CREATE TABLE operaciones (
+     integrante INTEGER NOT NULL REFERENCES integrantes(id),
+     ruta TEXT NOT NULL, clave TEXT NOT NULL, huella TEXT NOT NULL, resultado INTEGER NOT NULL,
+     PRIMARY KEY (integrante,ruta,clave)
+   );`,
 ];
 
 export function openDatabase(filename) {

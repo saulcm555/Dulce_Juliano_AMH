@@ -14,7 +14,7 @@ export function rutasClientes(servicio) {
   });
 
   router.post('/', (req, res) => {
-    const cliente = servicio.crear(req.body, req.integrante);
+    const cliente = servicio.crear(req.body, req.integrante, req.get('Idempotency-Key'));
     res.status(201).location(`/clientes/${cliente.id}`).json(cliente);
   });
 

@@ -15,7 +15,7 @@ export function rutasPedidos({ pedidos, pagos }) {
   });
 
   router.post('/', (req, res) => {
-    const pedido = pedidos.crear(req.body, req.integrante);
+    const pedido = pedidos.crear(req.body, req.integrante, req.get('Idempotency-Key'));
     res.status(201).location(`/pedidos/${pedido.id}`).json(pedido);
   });
 
@@ -25,7 +25,7 @@ export function rutasPedidos({ pedidos, pagos }) {
 
   router.get('/:id/pagos', (req, res) => res.json(pagos.listar(idPedido(req))));
   router.post('/:id/pagos', (req, res) => {
-    const pago = pagos.registrar(idPedido(req), req.body, req.integrante);
+    const pago = pagos.registrar(idPedido(req), req.body, req.integrante, req.get('Idempotency-Key'));
     res.status(201).json(pago);
   });
   router.post('/:id/pagos/:pagoId/anulacion', soloAdministracion, (req, res) => {

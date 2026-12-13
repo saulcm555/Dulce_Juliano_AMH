@@ -7,6 +7,9 @@ const error = (description) => ({ description, ...json(ref('Error')) });
 const cuerpo = (schema) => ({ required: true, ...json(schema) });
 const ok = (description, schema) => ({ description, ...json(schema) });
 const sinContenido = { description: 'Hecho, sin contenido' };
+const claveOperacion = { name: 'Idempotency-Key', in: 'header', required: false,
+  description: 'Reutilizar únicamente al repetir la misma operación. Con datos diferentes responde 409.',
+  schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{8,128}$' } };
 const privado = { security: [{ bearerAuth: [] }] };
 const parametroId = (name, description) => ({ name, in: 'path', required: true, description, schema: { type: 'integer', minimum: 1 } });
 const consulta = (name, description, schema) => ({ name, in: 'query', required: false, description, schema });
@@ -231,7 +234,7 @@ export const openapi = {
         responses: { 200: ok('Página de clientes', paginado('Cliente')), ...errores },
       },
       post: {
-        tags: ['Clientes'], summary: 'Registrar un cliente', ...privado, requestBody: cuerpo(ref('NuevoCliente')),
+        parameters: [claveOperacion], tags: ['Clientes'], summary: 'Registrar un cliente', ...privado, requestBody: cuerpo(ref('NuevoCliente')),
         responses: { 201: ok('Creado; encabezado Location con su URL', ref('Cliente')), ...errores, 409: error('Teléfono ya registrado') },
       },
     },
@@ -265,8 +268,8 @@ export const openapi = {
         responses: { 200: ok('Página de pedidos', paginado('Pedido')), ...errores },
       },
       post: {
-        tags: ['Pedidos'], summary: 'Registrar un pedido, con anticipo opcional', ...privado, requestBody: cuerpo(ref('NuevoPedido')),
-        responses: { 201: ok('Creado con sus pagos; encabezado Location', ref('DetallePedido')), ...errores },
+        parameters: [claveOperacion], tags: ['Pedidos'], summary: 'Registrar un pedido, con anticipo opcional', ...privado, requestBody: cuerpo(ref('NuevoPedido')),
+        responses: { 201: ok('Creado con sus pagos; encabezado Location', ref('DetallePedido')), ...errores, 409: error('Clave reutilizada con otros datos') },
       },
     },
     '/pedidos/{id}': {
@@ -290,7 +293,7 @@ export const openapi = {
       parameters: [parametroId('id', 'Id del pedido')],
       get: { tags: ['Pagos'], summary: 'Listar pagos del pedido en orden', ...privado, responses: { 200: ok('Pagos', { type: 'array', items: ref('Pago') }), ...errores, ...noExiste } },
       post: {
-        tags: ['Pagos'], summary: 'Registrar un abono', ...privado, requestBody: cuerpo(ref('NuevoPago')),
+        parameters: [claveOperacion], tags: ['Pagos'], summary: 'Registrar un abono', ...privado, requestBody: cuerpo(ref('NuevoPago')),
         responses: { 201: ok('Pago registrado', ref('Pago')), ...errores, ...noExiste, 409: error('Supera el saldo o el pedido está finalizado') },
       },
     },

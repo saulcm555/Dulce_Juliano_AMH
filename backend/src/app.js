@@ -26,7 +26,7 @@ function crearServicios({ db, config, reloj }) {
   const repoPagos = crearRepositorioPagos(db);
   const pagos = crearServicioPagos({ db, repositorio: repoPagos, pedidos: repoPedidos, reloj });
   return {
-    clientes: crearServicioClientes({ repositorio: crearRepositorioClientes(db), reloj }),
+    clientes: crearServicioClientes({ db, repositorio: crearRepositorioClientes(db), reloj }),
     pedidos: crearServicioPedidos({ db, repositorio: repoPedidos, pagos, reloj }),
     pagos,
     imagenes: crearServicioImagenes({

@@ -40,7 +40,7 @@ function cargarDemo() {
     return `${local.toISOString().slice(0, 10)}T${String(hora).padStart(2, '0')}:00:00${config.offsetZonaHoraria}`;
   };
 
-  const clientes = crearServicioClientes({ repositorio: crearRepositorioClientes(db) });
+  const clientes = crearServicioClientes({ db, repositorio: crearRepositorioClientes(db) });
   const [maria, diana, jose, andrea] = [
     ['María Zambrano', '0990000214', 'Prefiere coordinar por WhatsApp'],
     ['Diana Vera', '0990000632', null],
