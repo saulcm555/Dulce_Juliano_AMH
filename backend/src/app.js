@@ -17,7 +17,7 @@ import { crearRepositorioPedidos } from './modulos/pedidos/repositorio.js';
 import { rutasPedidos } from './modulos/pedidos/rutas.js';
 import { crearServicioPedidos } from './modulos/pedidos/servicio.js';
 import { hashPassword, verifyPassword } from './passwords.js';
-import { actualizarCuenta } from './modulos/cuenta.js';
+import { actualizarCuenta, registrarPersonal } from './modulos/cuenta.js';
 import { openapi } from './openapi.js';
 
 /** Crea los servicios con sus dependencias. `reloj` permite fijar la hora en pruebas. */
@@ -26,11 +26,11 @@ function crearServicios({ db, config, reloj }) {
   const repoPagos = crearRepositorioPagos(db);
   const pagos = crearServicioPagos({ db, repositorio: repoPagos, pedidos: repoPedidos, reloj });
   return {
-    clientes: crearServicioClientes({ repositorio: crearRepositorioClientes(db), reloj }),
+    clientes: crearServicioClientes({ db, repositorio: crearRepositorioClientes(db), reloj }),
     pedidos: crearServicioPedidos({ db, repositorio: repoPedidos, pagos, reloj }),
     pagos,
     imagenes: crearServicioImagenes({
-      pedidos: repoPedidos, almacenamiento: crearAlmacenamientoImagenes(config.imagenesPath), reloj,
+      db, pedidos: repoPedidos, almacenamiento: crearAlmacenamientoImagenes(config.imagenesPath), reloj,
     }),
     finanzas: crearServicioFinanzas({ db, pagos: repoPagos, offsetZonaHoraria: config.offsetZonaHoraria, reloj }),
   };
@@ -39,6 +39,7 @@ function crearServicios({ db, config, reloj }) {
 export async function createApp({ db, config, reloj }) {
   const app = express();
   const servicios = crearServicios({ db, config, reloj });
+  await servicios.imagenes.limpiarPendientes();
   app.disable('x-powered-by');
   // No se registran cuerpos, contraseñas, tokens ni encabezados.
   app.use(cors({ origin: config.corsOrigins.length ? config.corsOrigins : true, exposedHeaders: ['Location'] }));
@@ -57,7 +58,7 @@ export async function createApp({ db, config, reloj }) {
 
   // Un hash de respaldo hace el mismo trabajo criptográfico si el correo no existe.
   const dummyHash = await hashPassword('cuenta-inexistente');
-  const buscarIntegrante = db.prepare('SELECT id, password_hash, version_sesion FROM integrantes WHERE correo = ? AND id = (SELECT MIN(id) FROM integrantes)');
+  const buscarIntegrante = db.prepare('SELECT id, password_hash, version_sesion FROM integrantes WHERE correo = ? AND activo = 1');
   app.post('/auth/login', rateLimit({
     windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' },
@@ -71,6 +72,13 @@ export async function createApp({ db, config, reloj }) {
     const valid = await verifyPassword(password, member?.password_hash || dummyHash);
     if (!member || !valid) return res.status(401).json({ message: 'Correo o contraseña incorrectos.' });
     return res.json({ accessToken: firmarToken(member.id, config, member.version_sesion), tokenType: 'Bearer', expiresIn: config.tokenTtlSeconds });
+  });
+
+  app.post('/auth/registro', rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { message: 'Demasiados intentos. Intenta de nuevo más tarde.' },
+  }), async (req, res) => {
+    res.status(201).json(await registrarPersonal(db, req.body, config.invitacion));
   });
 
   // Todo lo que sigue exige un token válido.

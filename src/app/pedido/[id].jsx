@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import DetallePedidoScreen from '../../screens/admin/DetallePedidoScreen';
 import { colores, espacio, tipografia } from '../../tema';
@@ -13,7 +13,10 @@ export default function RutaDetallePedido() {
     <>
       <Stack.Screen options={{ title: valido ? `Pedido DJ-${1000 + numero}` : 'Pedido' }} />
       {valido ? (
-        <DetallePedidoScreen id={numero} />
+        <DetallePedidoScreen id={numero} alEliminar={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace({ pathname: '/', params: { tab: 'Pedidos' } });
+        }} />
       ) : (
         <View style={styles.centro}>
           <Text style={styles.texto}>El enlace del pedido no es válido.</Text>

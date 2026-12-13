@@ -56,9 +56,9 @@ function construirFiltro({ estados, estadoPago, clienteId, desde, hasta, busqued
 export function crearRepositorioPedidos(db) {
   const sentencias = {
     porId: db.prepare(`${BASE} SELECT * FROM calculado WHERE id = ?`),
-    insertar: db.prepare(`INSERT INTO pedidos (cliente_id, tipo_producto, sabor, relleno, porciones, diseno,
+    insertar: db.prepare(`INSERT INTO pedidos (id, cliente_id, tipo_producto, sabor, relleno, porciones, diseno,
       fecha_entrega, costo_total_centavos, notas, creado_por, creado_en, actualizado_en)
-      VALUES (:clienteId, :tipoProducto, :sabor, :relleno, :porciones, :diseno, :fechaEntrega,
+      VALUES ((SELECT ultimo+1 FROM secuencias WHERE entidad='pedidos'), :clienteId, :tipoProducto, :sabor, :relleno, :porciones, :diseno, :fechaEntrega,
       :costoTotalCentavos, :notas, :creadoPor, :ahora, :ahora)`),
     cambiarEstado: db.prepare('UPDATE pedidos SET estado = ?, actualizado_en = ? WHERE id = ?'),
     existeCliente: db.prepare('SELECT 1 AS existe FROM clientes WHERE id = ?'),
@@ -77,6 +77,13 @@ export function crearRepositorioPedidos(db) {
       return db.prepare(`${BASE} SELECT count(*) AS total FROM calculado ${where}`).get(...parametros).total;
     },
     buscarPorId: (id) => sentencias.porId.get(id),
+    tieneHistorial: (id) => Boolean(db.prepare('SELECT 1 FROM pagos WHERE pedido_id=? LIMIT 1').get(id)),
+    eliminar(pedido) {
+      for (const nombre of [pedido.imagen_referencia, pedido.imagen_comprobante]) {
+        if (nombre) db.prepare('INSERT OR IGNORE INTO archivos_pendientes (nombre) VALUES (?)').run(nombre);
+      }
+      db.prepare('DELETE FROM pedidos WHERE id=?').run(pedido.id);
+    },
     existeCliente: (id) => Boolean(sentencias.existeCliente.get(id)),
     insertar: (datos) => Number(sentencias.insertar.run(datos).lastInsertRowid),
     actualizar(id, cambios, ahora) {

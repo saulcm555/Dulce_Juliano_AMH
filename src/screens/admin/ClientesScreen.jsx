@@ -1,3 +1,8 @@
+import FormularioCliente from '../../components/FormularioCliente';
+import Boton from '../../components/Boton';
+import PieLista from '../../components/PieLista';
+import { usePaginacion } from '../../hooks/usePaginacion';
+import { listarClientes } from '../../servicios/clientes';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Campo from '../../components/Campo';
@@ -14,17 +19,19 @@ const LIMITE = 100;
 
 /** @param {{ alCerrarSesion: () => void }} props */
 export default function ClientesScreen({ alCerrarSesion }) {
+  const [formulario, abrir] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const busquedaDiferida = useValorDiferido(busqueda.trim());
   const filtros = useMemo(() => ({ busqueda: busquedaDiferida || undefined, limite: LIMITE }), [busquedaDiferida]);
   const consulta = useClientes(filtros);
-  const clientes = consulta.datos?.datos ?? [];
-  const total = consulta.datos?.paginacion.total ?? 0;
+  const paginas = usePaginacion(consulta, filtros, listarClientes);
+  const { datos: clientes, total } = paginas;
 
   const encabezado = (
     <View style={styles.encabezado}>
       <Encabezado titulo="Clientes" alCerrarSesion={alCerrarSesion} />
 
+      <Boton texto="Nuevo cliente" icono="person-add-outline" alPresionar={() => abrir({ cliente: null })} />
       <Campo
         etiqueta="Buscar por nombre o teléfono"
         placeholder="María, 09..."
@@ -37,7 +44,7 @@ export default function ClientesScreen({ alCerrarSesion }) {
         <Text style={styles.conteo} accessibilityLiveRegion="polite">
           {busquedaDiferida ? 'Resultados · ' : ''}{contar(total, 'cliente', 'clientes')}
           {total > clientes.length
-            ? `. Se muestran ${clientes.length} en orden alfabético; usa el buscador para encontrar otros.`
+            ? `. Se muestran ${clientes.length} de ${total}.`
             : ''}
         </Text>
       ) : null}
@@ -47,32 +54,40 @@ export default function ClientesScreen({ alCerrarSesion }) {
         textoCargando="Cargando clientes…"
         textoVacio={busquedaDiferida
           ? 'No se encontraron clientes. Prueba con otro nombre o número de teléfono.'
-          : 'Todavía no hay clientes. Se agregan al registrar su primer pedido.'}
+          : 'Todavía no hay clientes. Pulsa Nuevo cliente para crear uno.'}
       />
     </View>
   );
 
   return (
-    <FlatList
-      style={styles.pantalla}
-      contentContainerStyle={styles.contenido}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      data={clientes}
-      keyExtractor={(cliente) => String(cliente.id)}
-      renderItem={({ item }) => (
-        <TarjetaCliente
-          nombre={item.nombreCompleto}
-          telefono={enmascararTelefono(item.telefono)}
-          detalle={textoActividadCliente(item)}
-          ubicacion={item.ubicacion}
-          descripcion={item.notas}
-        />
-      )}
-      ListHeaderComponent={encabezado}
-      refreshing={consulta.actualizando}
-      onRefresh={consulta.reintentar}
-    />
+    <>
+      {formulario ? <FormularioCliente cliente={formulario.cliente} alCerrar={() => abrir(null)} /> : null}
+      <FlatList
+        style={styles.pantalla}
+        contentContainerStyle={styles.contenido}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        data={clientes}
+        keyExtractor={(cliente) => String(cliente.id)}
+        renderItem={({ item }) => (
+          <View>
+            <TarjetaCliente
+              nombre={item.nombreCompleto}
+              telefono={enmascararTelefono(item.telefono)}
+              detalle={textoActividadCliente(item)}
+              ubicacion={item.ubicacion}
+              descripcion={item.notas}
+            />
+            <Boton texto="Editar" etiqueta={`Editar a ${item.nombreCompleto}`} variante="texto"
+              alPresionar={() => abrir({ cliente: item })} />
+          </View>
+        )}
+        ListHeaderComponent={encabezado}
+        ListFooterComponent={<PieLista paginas={paginas} />}
+        refreshing={consulta.actualizando}
+        onRefresh={consulta.reintentar}
+      />
+    </>
   );
 }
 

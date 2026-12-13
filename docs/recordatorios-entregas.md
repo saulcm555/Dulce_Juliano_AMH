@@ -1,6 +1,6 @@
-# Organizador de uso individual y recordatorios de entrega
+# Recordatorios de entrega del equipo
 
-La app es para una única persona que centraliza su negocio. Los clientes son contactos: no acceden a la app. No hay solicitudes externas, colaboración ni avisos de pagos por vencer. El acceso del servidor queda limitado a la primera cuenta configurada (menor id); también se rechazan tokens anteriores de otras cuentas. No se borran registros históricos.
+Administración y personal consultan la agenda compartida. Las preferencias son locales al dispositivo y la bandeja distingue la cuenta activa. Los clientes son contactos sin acceso al sistema. Los avisos programados se reconcilian al editar, cancelar o eliminar entregas. Un error nativo de cancelación no impide llegar al login.
 
 Notificaciones es una bandeja de avisos que ya corresponden por fecha; no muestra pedidos futuros como notificaciones. Tiene filtros Todas / Sin leer / Hoy, búsqueda por código o título y páginas de 15 avisos en una lista virtualizada. Tocar un aviso lo marca como leído y abre el pedido. Deslizar a la izquierda o tocar la papelera borra ese aviso; la papelera del encabezado borra todos, incluso fuera del filtro o de la página actual. Ambas acciones tienen Deshacer. Los pedidos y los próximos recordatorios se conservan.
 

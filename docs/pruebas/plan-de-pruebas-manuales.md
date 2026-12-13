@@ -11,8 +11,8 @@ Usa una cuenta y datos de laboratorio. Anota la versión instalada, la fecha y l
 | M05 | Registrar abono | Pedido activo de $45 sin pagos | Abonar $15, recargar detalle, liquidar los $30 restantes | Saldo $30 tras el abono y $0 después de liquidar | | Pendiente | | | |
 | M06 | Finanzas | Anotar totales del mes y saldo antes del pago | Registrar un abono vigente de $15 y actualizar Finanzas | Cobrado del mes sube $15 y saldo agregado baja $15 | | Pendiente | | | |
 | M07 | Feriados desde Inicio | Internet y sesión | Abrir Próximos feriados, alternar año y ampliar fechas | Muestra fechas de Ecuador agrupadas por mes o mensaje vacío | | Pendiente | | | |
-| M08 | Notificación local | Android con permisos | Pulsar Enviar notificación local y observar bandeja y canal | Llega la notificación local según los permisos | | Pendiente | | | |
-| M09 | Notificación push | APK físico con FCM y red | Registrar token en el panel, enviar mensaje de prueba mediante Expo y revisar recibo y bandeja | Recepción en segundo plano en el dispositivo destinatario | | Pendiente | | | |
+| M08 | Recordatorio local | Android con permiso de avisos | Crear un pedido con entrega próxima, esperar el aviso y tocarlo. Cancelar otro y cerrar sesión | Se abre el pedido correcto. El cancelado deja de generar avisos | | Pendiente | | | |
+| M09 | Push remoto opcional | Requiere integración adicional | Si se incorpora, registrar token, enviar y comprobar recepción en segundo plano | Recepción remota comprobada con token oculto | | Fuera de alcance | | | |
 | M10 | Carga y vacío | Cuenta de laboratorio y red lenta | Abrir Clientes y buscar un teléfono inexistente | Indicador de carga seguido de mensaje vacío | | Pendiente | | | |
 | M11 | Error y reintento | Consulta nueva sin caché | Interrumpir conexión, abrir la consulta, reconectar y pulsar Reintentar | Mensaje de error y recuperación de datos | | Pendiente | | | |
 | M12 | Caché sin conexión | Cargar Pedidos con red | Desconectar, volver a Pedidos con el mismo filtro y refrescar | Lista guardada visible con aviso de antigüedad | | Pendiente | | | |
@@ -23,6 +23,21 @@ Usa una cuenta y datos de laboratorio. Anota la versión instalada, la fecha y l
 | M18 | Imagen de referencia por galería | Teléfono con pedido editable | En la sección de referencia abrir galería, conceder permiso, elegir foto, guardar y reabrir detalle | Se recupera la imagen asociada al pedido y al tipo correcto | | Pendiente | | | |
 | M19 | Imagen de comprobante por cámara | Teléfono con pedido editable | En la sección de comprobante abrir cámara, conceder permiso, elegir foto, guardar y reabrir detalle | Se recupera la imagen asociada al pedido y al tipo correcto | | Pendiente | | | |
 | M20 | Imagen de comprobante por galería | Teléfono con pedido editable | En la sección de comprobante abrir galería, conceder permiso, elegir foto, guardar y reabrir detalle | Se recupera la imagen asociada al pedido y al tipo correcto | | Pendiente | | | |
+| M21 | Registro | Invitación vigente | Registrar un correo, repetirlo y probar código incorrecto | Solo una cuenta de personal y errores de campo | | Pendiente | | | |
+| M22 | Dos roles | Cuenta de cada rol | Abrir el mismo pedido con ambas cuentas | Ambas consultan el negocio. Solo administración puede anular o eliminar | | Pendiente | | | |
+| M23 | Perfil editado | Base de ensayo | Cambiar correo y contraseña, repetir setup y seed y reiniciar | Solo las credenciales actuales funcionan y el token anterior es inválido | | Pendiente | | | |
+| M24 | CRUD de pedidos | Administración y pedido pendiente sin pagos | Crear, abrir, modificar, recargar, eliminar y volver a consultar | Conserva los cambios y tras borrar no aparece ni se reutiliza su código | | Pendiente | | | |
+| M25 | Integridad del historial | Historial con abonos | Intentar borrar un pedido con pago vigente, otro anulado, un cancelado y un entregado | Ninguno se elimina | | Pendiente | | | |
+| M26 | Confirmación reforzada | Pedido en proceso o listo sin pagos | Probar un código incorrecto, cerrar y repetir con el correcto | Solo se elimina al introducir el código del pedido | | Pendiente | | | |
+| M27 | Clientes | Teléfono nuevo | Crear sin pedido, editar y borrar. Repetir con teléfono ocupado y con pedidos vinculados | Controla ambos conflictos y refleja los cambios al recargar | | Pendiente | | | |
+| M28 | Abono repetido | Pedido de USD 45 | Interrumpir la respuesta de un abono de USD 12 y reintentar | Un pago y saldo de USD 33 en detalle y Finanzas | | Pendiente | | | |
+| M29 | Paginación | 205 registros ficticios | Cargar más, fallar en la segunda página, reintentar y buscar | El primer bloque permanece, aparecen filas únicas y el filtro reinicia las páginas | | Pendiente | | | |
+| M30 | Cambio de cuenta | Dos cuentas en un dispositivo | Salir durante una carga y entrar con otra cuenta | Sin fotos, caché privada ni operaciones tardías de la sesión anterior | | Pendiente | | | |
+| M31 | Conflicto de edición | Dos sesiones abiertas | Abrir el mismo pedido y enviar dos cambios a partir de la misma revisión | El segundo cambio solicita recargar | | Pendiente | | | |
+| M32 | APK sin Metro | APK interno y API accesible | Instalar, comprobar versión y abrir sin Metro. Recorrer Hoy, Pedidos, Clientes y Finanzas | Arranque estable y consultas reales | | Pendiente | | | |
+| M33 | Permisos denegados | Android sin acceso concedido | Denegar cámara, galería y avisos. Cerrar sesión y volver a entrar | Explicación útil y login disponible | | Pendiente | | | |
+
+Por ejecución anotar también el SHA, el identificador del APK, dispositivo, versión de Android, datos de ensayo y evidencia. Las [pruebas automáticas de la versión 4](resultados-entrega.md) se registran por separado.
 
 ## Evidencia automatizada del 10 de diciembre de 2026
 

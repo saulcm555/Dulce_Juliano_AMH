@@ -11,9 +11,8 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "package": "ec.dulcejuliano.app",
-      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FDF8F5",
         "foregroundImage": "./assets/icon-distribucion.png",

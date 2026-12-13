@@ -58,19 +58,21 @@ export function obtenerPedido(id) {
  * Crea el pedido y, si llega `anticipo`, lo registra en la misma transacción.
  * @param {DatosPedido} datos
  * @returns {Promise<PedidoDetalle>}
+ * @param {number} [cuentaId]
  */
-export function crearPedido(datos) {
-  return solicitarConSesion('/pedidos', { metodo: 'POST', cuerpo: datos });
+export function crearPedido(datos, cuentaId = undefined) {
+  return solicitarConSesion('/pedidos', { metodo: 'POST', cuerpo: datos, cuentaId });
 }
 
 /**
  * Solo si no está entregado ni cancelado.
  * @param {number} id
  * @param {Partial<Omit<DatosPedido, 'anticipo'>>} cambios
+ * @param {number} [revision]
  * @returns {Promise<PedidoDetalle>}
  */
-export function actualizarPedido(id, cambios) {
-  return solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'PATCH', cuerpo: cambios });
+export function actualizarPedido(id, cambios, revision = undefined) {
+  return solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'PATCH', cuerpo: cambios, revision });
 }
 
 /**
@@ -93,9 +95,10 @@ export function listarPagos(pedidoId) {
  * @param {number} pedidoId
  * @param {DatosPago} datos
  * @returns {Promise<Pago>}
+ * @param {number} [cuentaId]
  */
-export function registrarPago(pedidoId, datos) {
-  return solicitarConSesion(`/pedidos/${segmento(pedidoId)}/pagos`, { metodo: 'POST', cuerpo: datos });
+export function registrarPago(pedidoId, datos, cuentaId = undefined) {
+  return solicitarConSesion(`/pedidos/${segmento(pedidoId)}/pagos`, { metodo: 'POST', cuerpo: datos, cuentaId });
 }
 
 /**
@@ -169,4 +172,8 @@ export function fuenteImagen(pedido, tipo, token) {
   if (!ruta) return null;
   const version = pedido.actualizadoEn ? `?v=${encodeURIComponent(pedido.actualizadoEn)}` : '';
   return { uri: `${API_URL}${ruta}${version}`, headers: { Authorization: `Bearer ${token}` } };
+}
+/** @param {number} id @param {number} revision @returns {Promise<void>} */
+export async function eliminarPedido(id, revision) {
+  await solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'DELETE', revision });
 }

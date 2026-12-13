@@ -116,7 +116,7 @@ describe('Pedidos', () => {
   test('avisa cuando hay más pedidos de los que se muestran', async () => {
     listarPedidos.mockResolvedValue(lista([pedido()], 140));
     await pantallaPedidos();
-    expect(await screen.findByText(/140 pedidos activos.*Se muestran 1; usa el buscador/)).toBeTruthy();
+    expect(await screen.findByText(/140 pedidos activos.*Se muestran 1 de 140/)).toBeTruthy();
   });
 
   test('separa los pedidos por día de entrega', async () => {

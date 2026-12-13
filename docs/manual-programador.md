@@ -2,22 +2,9 @@
 
 Guía para quien mantenga o amplíe la app móvil y su API. El arranque, la red y los comandos están en el [README principal](../README.md); el contrato completo de la API, en el [README del backend](../backend/README.md) y en Swagger (`/docs`).
 
-| Sección | Responsable |
-| --- | --- |
-| 1. Arquitectura de la app | Parte 2 |
-| 2. Flujo de datos | Parte 2 |
-| 3. Estado | Parte 2 |
-| 4. Endpoints | Parte 1 |
-| 5. Modelo de datos | Parte 1 |
-| 6. Seguridad | Parte 1 |
-| 7. Pruebas de la app | Parte 2 |
-| 8. API externa de feriados | Parte 3 |
-
----
-
 ## 1. Arquitectura de la app
 
-La app es Expo (SDK 58) con React Native y Expo Router. Habla con la API REST propia (Express + SQLite) por HTTP con un token JWT.
+La app usa Expo SDK 58, React Native y Expo Router. Se conecta a una API REST de Express con SQLite. El perfil de red privada usa HTTP para la demostración. El perfil externo exige HTTPS. Las rutas privadas requieren un JWT.
 
 ### Capas
 
@@ -31,7 +18,10 @@ flowchart TD
   H --> S["Servicios<br/>src/servicios"]
   C --> S
   S --> A["Cliente HTTP<br/>src/servicios/api.js"]
-  A --> API[("API REST<br/>backend/")]
+  A --> API["API REST<br/>Express"]
+  API --> DB[("SQLite")]
+  API --> IMG[("Fotos del negocio")]
+  S --> N["Nager.Date<br/>feriados de Ecuador"]
   S --> AS[("AsyncStorage<br/>caché")]
   S --> SS[("SecureStore<br/>token")]
 ```
@@ -52,8 +42,8 @@ flowchart TD
 ### Navegación
 
 1. `index.js` carga `expo-router/entry`.
-2. [`src/app/_layout.jsx`](../src/app/_layout.jsx) envuelve todo en `AccesoLocal` y `NegocioProvider`, y protege las rutas con `Stack.Protected`: sin sesión solo existe `login`; con sesión, `index` (Hoy), `publicaciones` y `pedido/[id]`. `NegocioProvider` está aquí, y no en App.js, para que el detalle de un pedido y las listas compartan el aviso de cambios.
-3. [`src/app/index.jsx`](../src/app/index.jsx) muestra [`App.js`](../App.js), que cambia entre las pestañas del menú inferior (Hoy, Pedidos, Clientes, Finanzas, Notificaciones). También abre el registro de pedidos (`RegistroPedido`).
+2. [`src/app/_layout.jsx`](../src/app/_layout.jsx) envuelve todo en `AccesoLocal` y `NegocioProvider`, y protege las rutas con `Stack.Protected`: sin sesión se permiten `login` y `registro`; con sesión, `index` (Hoy), `publicaciones` y `pedido/[id]`. `NegocioProvider` está aquí, y no en App.js, para que el detalle de un pedido y las listas compartan el aviso de cambios.
+3. [`src/app/index.jsx`](../src/app/index.jsx) muestra [`App.js`](../App.js), que cambia entre las pestañas del menú inferior (Hoy, Pedidos, Clientes, Finanzas, Ajustes). La opción activa se guarda en el parámetro de ruta `tab` mediante Expo Router. También abre el registro de pedidos (`RegistroPedido`).
 4. Al tocar un pedido en Inicio o Pedidos, App.js hace `router.push('/pedido/{id}')`. La ruta [`src/app/pedido/[id].jsx`](../src/app/pedido/%5Bid%5D.jsx) muestra [`DetallePedidoScreen`](../src/screens/admin/DetallePedidoScreen.jsx): datos, saldo, fotos, pagos (registrar abono y anular con motivo) y cambio de estado. Las reglas de esa pantalla (estados permitidos, validación del abono y del motivo) están en [`detallePedido.js`](../src/utils/detallePedido.js).
 
 ### Servicios de la API
@@ -229,17 +219,35 @@ Las validaciones en segundo plano (`validarSesion(true)`: cada 60 s, al volver a
 
 ## 4. Endpoints
 
-*Pendiente (Parte 1).* Mientras tanto, la tabla de rutas está en el [README del backend](../backend/README.md#contrato) y el detalle en Swagger.
+El [contrato HTTP](../backend/README.md#contrato) resume rutas, métodos y códigos. Swagger publica el detalle en `/docs`. La [colección reproducible](pruebas/Dulce-Juliano.postman_collection.json) comprueba dos roles y el ciclo completo de escritura.
+
+- El alta de personal usa `POST /auth/registro`. Tras el registro se vuelve al login. El perfil de `/auth/me` permite adaptar las acciones visibles.
+- `CamposProducto` y `CamposCliente` sirven al alta y a la edición. `cambiosPedido` excluye el anticipo y representa con null los campos opcionales borrados. La app envía `X-Revision` al editar y eliminar. Cuando llega la cabecera, el servidor la comprueba dentro de la transacción. Los clientes anteriores que la omiten carecen de esta protección frente a ediciones simultáneas.
+- `usePaginacion` añade respuestas a la primera página de `useConsulta`, deduplica por ID y descarta respuestas anteriores tras cambiar filtros. La persistencia sin red conserva la primera página de listas sin búsqueda.
+- `operaciones.js` guarda localmente una huella y un UUID por cuenta, API y ruta. Si no llega la respuesta, reintentar con los mismos campos reutiliza la clave. En el servidor, `crearUnaVez` vincula la huella normalizada y el ID resultante dentro de la transacción de escritura.
 
 ## 5. Modelo de datos
 
-*Pendiente (Parte 1).* Las formas que usa la app están en [`src/entidades/`](../src/entidades/).
+```mermaid
+erDiagram
+  integrantes ||--o{ clientes : crea
+  integrantes ||--o{ pedidos : registra
+  integrantes ||--o{ pagos : recibe
+  integrantes |o--o{ pagos : anula
+  integrantes ||--o{ operaciones : inicia
+  clientes ||--o{ pedidos : solicita
+  pedidos ||--o{ pagos : conserva
+```
+
+Las migraciones se añaden en orden a `backend/src/database.js`. SQLite guarda la versión en `PRAGMA user_version`. La migración 6 da administración a la primera cuenta e inactiva las demás cuentas antiguas. La 7 crea `secuencias` y `operaciones`. La 8 incrementa la revisión ante edición, cambios de estado, adjuntos y movimientos de pagos. La 9 registra los nombres de imágenes pendientes de borrar para reintentar tras un fallo de disco.
+
+Los importes son centavos enteros. El saldo se obtiene de los pagos vigentes. La anulación conserva monto, fecha, responsable y motivo. Antes de borrar un pedido se comprueba que no exista ninguna fila de pago. El borrado SQL registra los archivos pendientes y la limpieza física ocurre después de confirmar. El arranque y las eliminaciones posteriores reintentan tareas pendientes.
 
 ## 6. Seguridad
 
-*Pendiente (Parte 1).* Lo que corresponde a la app: el token se guarda en SecureStore, nunca en AsyncStorage; la caché sin conexión se borra al cerrar o perder la sesión; las variables `EXPO_PUBLIC_*` son públicas y no deben tener secretos; los errores 5xx no muestran textos internos del servidor.
+El servidor obtiene rol y estado de la base en cada solicitud. El código de invitación se valida en el servidor y no forma parte de la app distribuida. Una edición del perfil no admite subir privilegios. Cambiar correo o contraseña revoca los tokens anteriores.
 
----
+SecureStore conserva el token en Android. Las consultas y fotos se aíslan por persona. Al salir se intenta limpiar cada recurso aunque falle otro. Una incidencia de avisos deja el login disponible. Si no se pudo retirar el token o limpiar datos privados, la interfaz exige reintentar. Las respuestas tardías se descartan. El código de invitación y las credenciales quedan fuera de Git, capturas y registros.
 
 ## 7. Pruebas de la app
 
@@ -264,7 +272,10 @@ npm run typecheck
 | `RegistroPedido.test.js` | Cliente nuevo, pedido e imágenes, con sus fallos. |
 | `Imagenes.test.js` | Reducción y compresión de la foto antes de subirla. |
 | `CacheSinConexion.test.jsx` | Caché: guardado, límite, uso sin red y borrado. |
-| `DetallePedido.test.jsx` | Detalle: abonos, anulación con motivo, cambios de estado, no entregar con saldo, fotos. |
+| `DetallePedido.test.jsx` | Abonos, anulación con motivo, edición, eliminación, cambios de estado, saldo y fotos. |
+| `Operaciones.test.js` | Reintentos de escrituras cuando hay un envío sin confirmar. |
+| `Paginacion.test.jsx` | Acumulación de registros y recarga de la consulta inicial. |
+| `PestanasRouter.test.jsx` | Selección y navegación de pestañas con Expo Router. |
 
 La prueba manual en un teléfono está en la lista del [README](../README.md#prueba-manual-de-pedidos-clientes-y-finanzas).
 

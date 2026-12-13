@@ -11,6 +11,10 @@ const OPCIONES = /** @type {const} */ ([
   { nombre: 'Ajustes', icono: 'settings-outline', iconoActivo: 'settings' },
 ]);
 
+export function validarPestana(tab) {
+  return OPCIONES.find(({ nombre }) => nombre === tab)?.nombre ?? 'Hoy';
+}
+
 /** @param {{ pantallaActual: string, setPantallaActual: (pantalla: string) => void }} props */
 export default function MenuInferior({ pantallaActual, setPantallaActual }) {
   return (

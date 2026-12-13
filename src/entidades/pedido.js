@@ -19,6 +19,7 @@
  * `montoPagado`, `saldoPendiente` y `estadoPago` los calcula el servidor a partir de los pagos.
  * @typedef {Object} Pedido
  * @property {number} id
+ * @property {number} revision
  * @property {string} codigo - "DJ-" + (1000 + id), por ejemplo "DJ-1001".
  * @property {{ id: number, nombreCompleto: string, telefono: string }} cliente
  * @property {EspecificacionesPedido} especificaciones

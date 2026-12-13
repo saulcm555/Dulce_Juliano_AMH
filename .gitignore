@@ -70,3 +70,7 @@ backend/data/
 *.keystore
 .env.*
 !.env.example
+# Planes locales de la entrega final
+/PLAN_LOCAL_ENTREGA_FINAL.md
+/PENDIENTES_ENTREGA_FINAL.md
+/PLAN_DE_ACCION_DULCE_JULIANO.md

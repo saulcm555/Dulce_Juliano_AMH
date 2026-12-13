@@ -14,7 +14,7 @@ export function firmarToken(integranteId, config, version = 0) {
  * Deja el perfil en `req.integrante` para registrar quién crea o cobra cada pedido.
  */
 export function requerirAutenticacion({ db, config }) {
-  const buscar = db.prepare('SELECT id, nombre, correo, version_sesion FROM integrantes WHERE id = ? AND id = (SELECT MIN(id) FROM integrantes)');
+  const buscar = db.prepare('SELECT id, nombre, correo, rol, version_sesion FROM integrantes WHERE id = ? AND activo = 1');
   return (req, res, next) => {
     const noAutorizado = () => res.status(401).set('WWW-Authenticate', 'Bearer')
       .json({ message: 'Sesión no válida o vencida. Inicia sesión nuevamente.' });
@@ -31,7 +31,11 @@ export function requerirAutenticacion({ db, config }) {
     if (!Number.isSafeInteger(id) || id < 1) return noAutorizado();
     const integrante = buscar.get(id);
     if (!integrante || (claims.version ?? 0) !== integrante.version_sesion) return noAutorizado();
-    req.integrante = { id: integrante.id, nombre: integrante.nombre, correo: integrante.correo };
+    req.integrante = { id: integrante.id, nombre: integrante.nombre, correo: integrante.correo, rol: integrante.rol };
     return next();
   };
+}
+export function soloAdministracion(req, res, next) {
+  if (req.integrante.rol !== 'admin') return res.status(403).json({ message: 'Esta acción requiere permisos de administración.' });
+  next();
 }

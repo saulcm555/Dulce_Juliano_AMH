@@ -1,3 +1,6 @@
+import PieLista from '../../components/PieLista';
+import { usePaginacion } from '../../hooks/usePaginacion';
+import { listarPedidos } from '../../servicios/pedidos';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import Boton from '../../components/Boton';
@@ -47,8 +50,8 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
 
   const filtros = useMemo(() => filtrosDePestana(filtro, dia, busquedaDiferida), [filtro, dia, busquedaDiferida]);
   const consulta = usePedidos(filtros);
-  const pedidos = consulta.datos?.datos ?? [];
-  const total = consulta.datos?.paginacion.total ?? 0;
+  const paginas = usePaginacion(consulta, filtros, listarPedidos);
+  const { datos: pedidos, total } = paginas;
   const buscando = busquedaDiferida.trim() !== '';
 
   const encabezado = (
@@ -68,7 +71,7 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
       {consulta.datos ? (
         <Text style={styles.conteo}>
           {textoConteo(filtro, total)}
-          {total > pedidos.length ? `. Se muestran ${pedidos.length}; usa el buscador para encontrar otros.` : ''}
+          {total > pedidos.length ? `. Se muestran ${pedidos.length} de ${total}.` : ''}
         </Text>
       ) : null}
 
@@ -102,6 +105,7 @@ export default function PedidosScreens({ alRegistrarPedido, alCerrarSesion, alAb
         keyExtractor={(pedido) => String(pedido.id)}
         renderItem={dibujarPedido}
         ListHeaderComponent={encabezado}
+        ListFooterComponent={<PieLista paginas={paginas} />}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshing={consulta.actualizando}

@@ -42,5 +42,10 @@ export async function consultarPerfil(token) {
   if (!Number.isInteger(perfil?.id) || typeof perfil.nombre !== 'string' || typeof perfil.correo !== 'string') {
     throw new ErrorAutenticacion('El servidor no devolvió un perfil válido. Reintenta.');
   }
-  return { id: perfil.id, nombre: perfil.nombre, correo: perfil.correo };
+  return { id: perfil.id, nombre: perfil.nombre, correo: perfil.correo, rol: perfil.rol };
+}
+export function registrarPersonal({ nombre, correo, password, codigo }) {
+  return solicitar('/auth/registro', {
+    metodo: 'POST', cuerpo: { nombre: nombre.trim(), correo: correo.trim().toLowerCase(), password, codigo: codigo.trim() },
+  });
 }

@@ -17,9 +17,8 @@ const db = openDatabase(config.databasePath);
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 function cargarDemo() {
-  const integrante = db.prepare('SELECT id, nombre FROM integrantes WHERE correo = ?')
-    .get(process.env.LAB_EMAIL?.trim().toLowerCase() ?? '');
-  if (!integrante) throw new Error('No existe la cuenta de LAB_EMAIL. Ejecuta primero npm run setup.');
+  const integrante = db.prepare("SELECT id, nombre FROM integrantes WHERE activo=1 AND rol='admin' ORDER BY id LIMIT 1").get();
+  if (!integrante) throw new Error('Ejecuta primero npm run setup.');
   if (db.prepare('SELECT count(*) AS total FROM clientes').get().total > 0) {
     console.log('La base ya tiene clientes; no se cargaron datos de demostración.');
     return;
@@ -41,7 +40,7 @@ function cargarDemo() {
     return `${local.toISOString().slice(0, 10)}T${String(hora).padStart(2, '0')}:00:00${config.offsetZonaHoraria}`;
   };
 
-  const clientes = crearServicioClientes({ repositorio: crearRepositorioClientes(db) });
+  const clientes = crearServicioClientes({ db, repositorio: crearRepositorioClientes(db) });
   const [maria, diana, jose, andrea] = [
     ['María Zambrano', '0990000214', 'Prefiere coordinar por WhatsApp'],
     ['Diana Vera', '0990000632', null],

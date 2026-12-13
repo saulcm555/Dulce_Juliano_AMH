@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import {
   Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
+import EliminarPedido from '../../components/EliminarPedido';
+import EditarPedido from '../../components/EditarPedido';
 import Boton from '../../components/Boton';
 import Campo from '../../components/Campo';
 import EstadoLista from '../../components/EstadoLista';
 import EtiquetaEstado from '../../components/EtiquetaEstado';
 import Opciones from '../../components/Opciones';
 import Seccion from '../../components/Seccion';
+import { useSesion } from '../../contexto/AccesoLocal';
 import { useNegocio } from '../../contexto/NegocioContext';
 import { usePedido } from '../../hooks/useDatosNegocio';
 import { obtenerFotoLocal } from '../../servicios/fotosPedido';
@@ -47,10 +50,12 @@ function confirmar(titulo, mensaje, textoAceptar, alAceptar) {
  * Detalle de un pedido: datos, saldo, fotos, historial de pagos, registrar abonos, anular pagos y
  * cambiar el estado. Los cambios usan las acciones de NegocioContext, así que al volver a las listas
  * ya están actualizadas.
- * @param {{ id: number }} props
+ * @param {{ id: number, alEliminar?: () => void }} props
  */
-export default function DetallePedidoScreen({ id }) {
+export default function DetallePedidoScreen({ id, alEliminar }) {
+  const administra = useSesion()?.usuario?.rol === 'admin';
   const consulta = usePedido(id);
+  const [edicion, editar] = useState(null);
   const pedido = consulta.datos;
   const [token, setToken] = useState(/** @type {string | null} */ (null));
 
@@ -72,7 +77,12 @@ export default function DetallePedidoScreen({ id }) {
       refreshControl={<RefreshControl refreshing={consulta.actualizando} onRefresh={consulta.reintentar} tintColor={colores.acento} />}
     >
       <EstadoLista consulta={consulta} textoCargando="Cargando el pedido…" textoVacio="" />
+      {pedido && !esFinal(pedido.estado) ? <Boton texto="Editar pedido" variante="secundario" alPresionar={() => editar(pedido)} /> : null}
+      {edicion ? <EditarPedido pedido={edicion} alCerrar={() => editar(null)} recargar={consulta.reintentar} /> : null}
       {pedido ? <Contenido pedido={pedido} token={token} /> : null}
+      {administra && pedido && !esFinal(pedido.estado) && !pedido.pagos.length ? (
+        <EliminarPedido pedido={pedido} alEliminar={alEliminar ?? consulta.reintentar} />
+      ) : null}
     </ScrollView>
   );
 }
@@ -202,6 +212,7 @@ function CambioEstado({ pedido, ocupado, alCambiar }) {
 
 /** @param {{ pedido: PedidoDetalle }} props */
 function Pagos({ pedido }) {
+  const administra = useSesion()?.usuario?.rol === 'admin';
   const { registrarPago, anularPago } = useNegocio();
   const [monto, setMonto] = useState('');
   const [metodo, setMetodo] = useState(/** @type {MetodoPago} */ ('efectivo'));
@@ -267,7 +278,7 @@ function Pagos({ pedido }) {
               <Text style={styles.suave}>Motivo: {pago.anulacion.motivo} ({pago.anulacion.anuladoPor.nombre})</Text>
             ) : null}
 
-            {!anulado && admitePagos && anulando !== pago.id ? (
+            {administra && !anulado && admitePagos && anulando !== pago.id ? (
               <Boton
                 texto="Anular pago"
                 etiqueta={`Anular pago de ${formatoDinero(pago.monto)}`}
@@ -281,7 +292,7 @@ function Pagos({ pedido }) {
               />
             ) : null}
 
-            {anulando === pago.id ? (
+            {administra && anulando === pago.id ? (
               <View style={styles.anulacion}>
                 <Campo
                   etiqueta="Motivo de la anulación"
@@ -368,6 +379,7 @@ function Imagenes({ pedido, token }) {
  * @param {{ pedido: PedidoDetalle, tipo: import('../../entidades/pedido').TipoImagen, token: string | null }} props
  */
 function Foto({ pedido, tipo, token }) {
+  const cuenta = useSesion()?.usuario?.id;
   const { ejecutar } = useNegocio();
   const [intento, setIntento] = useState(0);
   const [subiendo, setSubiendo] = useState(false);
@@ -383,7 +395,7 @@ function Foto({ pedido, tipo, token }) {
   useEffect(() => {
     if (!clave) return undefined;
     let vigente = true;
-    obtenerFotoLocal(pedido, tipo, token)
+    obtenerFotoLocal(pedido, tipo, token, cuenta)
       .then((uri) => {
         if (vigente) setDescarga({ clave, uri, fallo: false });
       })

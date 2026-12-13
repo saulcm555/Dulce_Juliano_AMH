@@ -4,7 +4,7 @@ import { detectarFormato } from './almacenamiento.js';
 export const TIPOS_IMAGEN = ['referencia', 'comprobante'];
 
 /** Foto de referencia del pastel y comprobante de pago de cada pedido (una de cada tipo). */
-export function crearServicioImagenes({ pedidos, almacenamiento, reloj = () => new Date() }) {
+export function crearServicioImagenes({ db, pedidos, almacenamiento, reloj = () => new Date() }) {
   const pedidoExistente = (id) => {
     const pedido = pedidos.buscarPorId(id);
     if (!pedido) throw noEncontrado('Pedido');
@@ -12,6 +12,18 @@ export function crearServicioImagenes({ pedidos, almacenamiento, reloj = () => n
   };
 
   return {
+    // El borrado SQL ya está confirmado. Un fallo de disco se reintenta al arrancar o al siguiente borrado.
+    async limpiarPendientes() {
+      for (const { nombre } of db.prepare('SELECT nombre FROM archivos_pendientes').all()) {
+        try {
+          await almacenamiento.eliminar(nombre);
+          db.prepare('DELETE FROM archivos_pendientes WHERE nombre=?').run(nombre);
+        } catch {
+          console.warn('Quedó una imagen pendiente de limpieza.');
+        }
+      }
+    },
+
     /** Escribe el archivo nuevo antes de tocar la base y borra el anterior solo al final. */
     async reemplazar(pedidoId, tipo, archivo) {
       pedidoExistente(pedidoId);

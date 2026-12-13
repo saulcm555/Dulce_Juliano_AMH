@@ -39,13 +39,14 @@ function predeterminadoEsVacio(datos) {
  * responde y no hay datos en pantalla, se muestran los guardados con el aviso del error. Un 401 no
  * usa la caché: la sesión terminó y la caché se borra.
  * @template T
- * @param {string} clave - Identifica la consulta; incluye los filtros, por ejemplo `pedidos:{"estado":"listo"}`.
+ * @param {string} consulta - Identifica la consulta; incluye los filtros, por ejemplo `pedidos:{"estado":"listo"}`.
  * @param {() => Promise<T>} cargar
  * @param {{ esVacio?: (datos: T) => boolean, guardarSinConexion?: boolean }} [opciones]
  * @returns {Consulta<T>}
  */
-export function useConsulta(clave, cargar, { esVacio = predeterminadoEsVacio, guardarSinConexion = false } = {}) {
-  const { version, revisarErrorSesion } = useNegocio();
+export function useConsulta(consulta, cargar, { esVacio = predeterminadoEsVacio, guardarSinConexion = false } = {}) {
+  const { version, revisarErrorSesion, cuentaId } = useNegocio();
+  const clave = cuentaId ? `cuenta:${cuentaId}:${consulta}` : consulta;
   const [reintentos, setReintentos] = useState(0);
   // Cada carga tiene su identificador; mientras la respuesta guardada sea de otra, se está cargando.
   const solicitud = `${clave}#${version}#${reintentos}`;

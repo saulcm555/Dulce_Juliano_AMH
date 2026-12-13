@@ -36,15 +36,15 @@ function errorDeCliente(error) {
  * 2. Crea el pedido con su anticipo (la API lo guarda en una sola transacción).
  * 3. Sube las imágenes. Si una falla, el pedido ya existe: no se revierte, se informa cuál faltó.
  * @param {RegistroPedido} registro
- * @param {{ alCrearCliente?: (cliente: Cliente) => void }} [opciones]
+ * @param {{ cuentaId?: number, alCrearCliente?: (cliente: Cliente) => void }} [opciones]
  * @returns {Promise<ResultadoRegistro>}
  */
-export async function registrarPedido({ clienteNuevo, pedido, imagenes }, { alCrearCliente } = {}) {
+export async function registrarPedido({ clienteNuevo, pedido, imagenes }, { alCrearCliente, cuentaId } = {}) {
   let clienteId = pedido.clienteId;
   if (clienteNuevo) {
     let cliente;
     try {
-      cliente = await crearCliente(clienteNuevo);
+      cliente = await crearCliente(clienteNuevo, cuentaId);
     } catch (error) {
       throw errorDeCliente(error);
     }
@@ -52,7 +52,7 @@ export async function registrarPedido({ clienteNuevo, pedido, imagenes }, { alCr
     alCrearCliente?.(cliente);
   }
 
-  const creado = await crearPedido({ ...pedido, clienteId });
+  const creado = await crearPedido({ ...pedido, clienteId }, cuentaId);
 
   const imagenesFallidas = [];
   for (const tipo of TIPOS_IMAGEN) {

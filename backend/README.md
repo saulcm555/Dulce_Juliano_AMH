@@ -13,18 +13,20 @@ npm run backend:check     # con la API iniciada: comprueba endpoints reales, sol
 
 ## Contrato
 
-Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Authorization: Bearer <accessToken>`. El contrato completo, con ejemplos, está en **Swagger (`/docs`)**; esta tabla es el resumen.
+Todo, salvo `/health`, `/openapi.json`, `/docs`, `POST /auth/login` y `POST /auth/registro`, exige `Authorization: Bearer <accessToken>`. El contrato completo, con ejemplos, está en **Swagger (`/docs`)**; esta tabla es el resumen.
 
 | Método y ruta | Uso |
 | --- | --- |
+| `POST /auth/registro` | Nombre, correo, password y codigo. Devuelve 201 y el perfil de personal. Admite 10 intentos por IP cada 15 minutos. |
 | `POST /auth/login` | `{correo, password}` → `{accessToken, tokenType, expiresIn}`. 30 intentos por IP cada 15 min. |
-| `GET /auth/me` | Perfil `{id, nombre, correo}` |
+| `GET /auth/me` | Perfil `{id, nombre, correo, rol}` |
 | `PATCH /auth/me` | Actualiza `nombre`, `correo` o `nuevaPassword`. Para correo o contraseña exige `passwordActual`. Devuelve `{usuario, accessToken}`. Máximo 15 intentos por IP cada 15 min. |
 | `GET /clientes?busqueda=&pagina=&limite=` | Lista alfabética. Busca por nombre sin tildes o por teléfono. |
 | `POST /clientes` · `GET/PATCH/DELETE /clientes/{id}` | Nombre y teléfono obligatorios; `ubicacion` y `notas` (descripción) opcionales. Teléfono único (409). No se elimina un cliente con pedidos (409). |
 | `GET /pedidos?estado=&estadoPago=&clienteId=&desde=&hasta=&busqueda=&orden=&pagina=&limite=` | Ordenados por fecha de entrega. `estado` admite varios: `pendiente,en_proceso,listo`. |
 | `POST /pedidos` | Crea el pedido con `anticipo` opcional `{monto, metodo}` en la misma transacción. |
 | `GET /pedidos/{id}` · `PATCH /pedidos/{id}` | Detalle con `pagos`. Editar solo si no está entregado ni cancelado. |
+| `DELETE /pedidos/{id}` | Administración. Solo pedidos activos sin ningún pago, incluido anulado. Devuelve 204. |
 | `PATCH /pedidos/{id}/estado` | `{estado}` según el flujo de abajo. |
 | `GET/POST /pedidos/{id}/pagos` · `POST /pedidos/{id}/pagos/{pagoId}/anulacion` | Abonos. Un pago mal registrado se anula con `{motivo}`; nunca se borra. |
 | `PUT/GET/DELETE /pedidos/{id}/imagenes/{referencia\|comprobante}` | Multipart, campo `imagen`. JPG, PNG o WEBP de hasta 5 MB. |
@@ -54,7 +56,7 @@ Todo, salvo `/health`, `/openapi.json`, `/docs` y `POST /auth/login`, exige `Aut
 - **Anulación:** los pagos no se borran ni se editan. La API lo valida y la base lo repite con triggers: la única modificación posible es pasar de vigente a anulado, de una vez, con fecha, responsable y motivo, y solo en pedidos no finalizados. Los triggers frenan errores o SQL escrito a mano, pero no son una barrera de seguridad: quien tenga acceso al archivo `.sqlite` puede quitarlos. Un pago mal registrado se anula con un motivo: queda en el historial con `anulacion: {fecha, motivo, anuladoPor}`, `tipo: null`, y deja de sumar al pedido y a Finanzas. Es definitiva y solo se permite en pedidos no finalizados. Para corregir un monto: anular y registrar otro.
 - **Pendiente de definir con el negocio:** reembolsos de pedidos cancelados. Hoy el dinero cobrado de un pedido cancelado sigue contando como ingreso.
 - **Código del pedido:** `DJ-` + (1000 + id). Se puede buscar con `busqueda=DJ-1001`.
-- **Imágenes:** el formato se comprueba por el contenido, no por la extensión. Se guardan con nombres aleatorios en `IMAGENES_PATH`. Para mostrarlas en React Native: `<Image source={{ uri: API_URL + pedido.imagenes.referencia, headers: { Authorization: `Bearer ${token}` } }} />`.
+- **Imágenes.** El servidor comprueba el formato y genera nombres aleatorios. La app descarga los archivos con autorización en una caché por cuenta y revisión. El borrado mediante DELETE exige administración.
 - **Finanzas:** los meses se cortan con la hora del negocio (`OFFSET_ZONA_HORARIA`, por defecto `-05:00`).
 
 Ejemplo de subida desde la app (Expo):
@@ -98,3 +100,9 @@ Cada módulo de `src/modulos/` tiene tres capas con una sola responsabilidad:
 4. Pulsa **Logout** en Authorize y repite cualquier ruta: `401`.
 
 No pongas tokens reales en capturas, archivos ni commits. La API no registra cuerpos, tokens ni encabezados.
+## Contratos de escritura
+
+- `Idempotency-Key` acepta de 8 a 128 caracteres alfanuméricos, guion y guion bajo. La app lo envía en POST de clientes, pedidos y pagos. Una misma cuenta puede recuperar la operación con los mismos datos. Otra carga con esa clave y esa ruta provoca 409. Los clientes anteriores que omiten la cabecera no tienen esta protección.
+- En PATCH y DELETE de pedidos, enviar `X-Revision` con la `revision` obtenida en el detalle. Un cambio desde la lectura produce 409. Recargar antes de confirmar de nuevo.
+- El middleware lee el rol actual en SQLite. Un token ausente, inválido o de una cuenta inactiva produce 401. Una sesión sin permisos produce 403. Solo administración elimina registros y anula pagos.
+- Registro y permisos se configuran según el [inicio rápido](../README.md#incorporar-personal). Probar con la [colección de Postman](../docs/pruebas/Dulce-Juliano.postman_collection.json) en una base aislada.

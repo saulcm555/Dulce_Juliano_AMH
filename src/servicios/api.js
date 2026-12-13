@@ -11,6 +11,7 @@ export const MENSAJE_SESION_TERMINADA = 'Tu sesión terminó. Inicia sesión nue
 const MENSAJES_POR_ESTADO = {
   400: 'Revisa los datos enviados.',
   401: MENSAJE_SESION_TERMINADA,
+  403: 'No tienes permiso para esta acción.',
   404: 'No encontramos lo que buscas. Puede que se haya eliminado.',
   409: 'No se pudo completar la acción por una regla del negocio.',
   413: 'La imagen supera el tamaño permitido.',
@@ -84,11 +85,15 @@ function errorDesdeRespuesta(status, cuerpo) {
  *   formulario?: FormData,
  *   consulta?: Record<string, unknown>,
  *   tiempoLimiteMs?: number,
+ *   claveOperacion?: string,
+ *   revision?: number,
  * }} [opciones]
  */
 export async function solicitar(ruta, opciones = {}) {
   const { metodo = 'GET', token, cuerpo, formulario, consulta, tiempoLimiteMs = TIEMPO_LIMITE_MS } = opciones;
   const headers = /** @type {Record<string, string>} */ ({});
+  if (opciones.revision) headers['X-Revision'] = String(opciones.revision);
+  if (opciones.claveOperacion) headers['Idempotency-Key'] = opciones.claveOperacion;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
 

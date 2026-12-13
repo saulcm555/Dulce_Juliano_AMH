@@ -1,3 +1,4 @@
+import { soloAdministracion } from '../../http/autenticacion.js';
 import { Router } from 'express';
 import { idDeRuta, opcional, paginacion, texto, validar } from '../../http/validacion.js';
 
@@ -13,13 +14,13 @@ export function rutasClientes(servicio) {
   });
 
   router.post('/', (req, res) => {
-    const cliente = servicio.crear(req.body, req.integrante);
+    const cliente = servicio.crear(req.body, req.integrante, req.get('Idempotency-Key'));
     res.status(201).location(`/clientes/${cliente.id}`).json(cliente);
   });
 
   router.get('/:id', (req, res) => res.json(servicio.obtener(idDeRuta(req.params.id, 'cliente'))));
   router.patch('/:id', (req, res) => res.json(servicio.actualizar(idDeRuta(req.params.id, 'cliente'), req.body)));
-  router.delete('/:id', (req, res) => {
+  router.delete('/:id', soloAdministracion, (req, res) => {
     servicio.eliminar(idDeRuta(req.params.id, 'cliente'));
     res.status(204).end();
   });

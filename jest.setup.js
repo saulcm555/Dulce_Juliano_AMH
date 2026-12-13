@@ -8,3 +8,8 @@ beforeEach(async () => {
   const modulo = require('@react-native-async-storage/async-storage');
   await (modulo.default ?? modulo).clear();
 });
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'sha256' },
+  digestStringAsync: async (algoritmo, texto) => require('node:crypto').createHash(algoritmo).update(texto).digest('hex'),
+  randomUUID: () => require('node:crypto').randomUUID(),
+}));

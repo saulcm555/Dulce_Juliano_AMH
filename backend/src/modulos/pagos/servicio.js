@@ -1,3 +1,4 @@
+import { crearUnaVez } from '../../compartido/operaciones.js';
 import { esFinal, METODOS_PAGO } from '../../compartido/estados.js';
 import { transaccion } from '../../database.js';
 import { conflicto, datosInvalidos, noEncontrado } from '../../http/errores.js';
@@ -85,9 +86,10 @@ export function crearServicioPagos({ db, repositorio, pedidos, reloj = () => new
     listar,
     registrarSinTransaccion,
 
-    registrar(pedidoId, cuerpo, integrante) {
+    registrar(pedidoId, cuerpo, integrante, clave) {
       const datos = validar(cuerpo, REGLAS_PAGO);
-      const id = transaccion(db, () => registrarSinTransaccion(pedidoExistente(pedidoId), datos, integrante));
+      const id = crearUnaVez(db, { integrante, ruta: `pedidos/${pedidoId}/pagos`, clave, datos },
+        () => registrarSinTransaccion(pedidoExistente(pedidoId), datos, integrante));
       return listar(pedidoId).find((pago) => pago.id === id);
     },
 

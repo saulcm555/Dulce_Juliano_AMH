@@ -98,6 +98,35 @@ export const MIGRACIONES = [
    END;`,
   'ALTER TABLE clientes ADD COLUMN ubicacion TEXT;',
   `ALTER TABLE integrantes ADD COLUMN version_sesion INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE integrantes ADD COLUMN rol TEXT NOT NULL DEFAULT 'personal' CHECK(rol IN ('admin','personal'));
+   ALTER TABLE integrantes ADD COLUMN activo INTEGER NOT NULL DEFAULT 0 CHECK(activo IN (0,1));
+   UPDATE integrantes SET rol='admin', activo=1 WHERE id=(SELECT MIN(id) FROM integrantes);
+   UPDATE integrantes SET version_sesion=version_sesion+1 WHERE activo=0;`,
+  `CREATE TABLE secuencias (entidad TEXT PRIMARY KEY, ultimo INTEGER NOT NULL);
+   INSERT INTO secuencias SELECT 'pedidos', COALESCE(MAX(id),0) FROM pedidos;
+   INSERT INTO secuencias SELECT 'clientes', COALESCE(MAX(id),0) FROM clientes;
+   CREATE TRIGGER id_pedido AFTER INSERT ON pedidos BEGIN
+     UPDATE secuencias SET ultimo=MAX(ultimo,NEW.id) WHERE entidad='pedidos';
+   END;
+   CREATE TRIGGER id_cliente AFTER INSERT ON clientes BEGIN
+     UPDATE secuencias SET ultimo=MAX(ultimo,NEW.id) WHERE entidad='clientes';
+   END;
+   CREATE TABLE operaciones (
+     integrante INTEGER NOT NULL REFERENCES integrantes(id),
+     ruta TEXT NOT NULL, clave TEXT NOT NULL, huella TEXT NOT NULL, resultado INTEGER NOT NULL,
+     PRIMARY KEY (integrante,ruta,clave)
+   );`,
+  `ALTER TABLE pedidos ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+   CREATE TRIGGER nueva_revision AFTER UPDATE ON pedidos WHEN NEW.revision=OLD.revision BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.id;
+   END;
+   CREATE TRIGGER revision_cobro AFTER INSERT ON pagos BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.pedido_id;
+   END;
+   CREATE TRIGGER revision_anulacion AFTER UPDATE ON pagos BEGIN
+     UPDATE pedidos SET revision=revision+1 WHERE id=NEW.pedido_id;
+   END;`,
+  'CREATE TABLE archivos_pendientes (nombre TEXT PRIMARY KEY);',
 ];
 
 export function openDatabase(filename) {
@@ -143,15 +172,17 @@ export function transaccion(db, operacion) {
   }
 }
 
-// Repetir el seed actualiza la misma cuenta sin duplicar el integrante.
+// Solo inicializa una base vacía. El perfil puede haber cambiado desde la instalación.
 export async function seedMember(db, { correo, nombre, password }) {
+  if (db.prepare('SELECT 1 FROM integrantes LIMIT 1').get()) return false;
   if (typeof correo !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim()) ||
       correo.length > 254 || typeof nombre !== 'string' || !nombre.trim() ||
       typeof password !== 'string' || password.length < 12 || password.length > 256) {
     throw new Error('Configura LAB_EMAIL, LAB_NAME y LAB_PASSWORD (12 a 256 caracteres) en backend/.env.');
   }
   const hash = await hashPassword(password);
-  db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash) VALUES (?, ?, ?)
-    ON CONFLICT(correo) DO UPDATE SET nombre = excluded.nombre, password_hash = excluded.password_hash`)
+  const alta = db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash, rol, activo)
+    SELECT ?, ?, ?, 'admin', 1 WHERE NOT EXISTS (SELECT 1 FROM integrantes)`)
     .run(nombre.trim(), correo.trim().toLowerCase(), hash);
+  return alta.changes === 1;
 }

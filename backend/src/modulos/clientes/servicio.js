@@ -1,3 +1,4 @@
+import { crearUnaVez } from '../../compartido/operaciones.js';
 import { conflicto, noEncontrado } from '../../http/errores.js';
 import { opcional, telefono, texto, textoLargo, validar } from '../../http/validacion.js';
 import { normalizarBusqueda } from '../../compartido/texto.js';
@@ -24,7 +25,7 @@ export function aClienteApi(fila) {
 }
 
 /** Reglas de negocio de clientes: teléfono único y no borrar clientes con historial. */
-export function crearServicioClientes({ repositorio, reloj = () => new Date() }) {
+export function crearServicioClientes({ db, repositorio, reloj = () => new Date() }) {
   const obtenerFila = (id) => {
     const fila = repositorio.buscarPorId(id);
     if (!fila) throw noEncontrado('Cliente');
@@ -47,17 +48,19 @@ export function crearServicioClientes({ repositorio, reloj = () => new Date() })
 
     obtener: (id) => aClienteApi(obtenerFila(id)),
 
-    crear(cuerpo, integrante) {
+    crear(cuerpo, integrante, clave) {
       const datos = validar(cuerpo, REGLAS);
-      exigirTelefonoLibre(datos.telefono);
-      const id = repositorio.insertar({
-        nombreCompleto: datos.nombreCompleto,
-        nombreBusqueda: normalizarBusqueda(datos.nombreCompleto),
-        telefono: datos.telefono,
-        ubicacion: datos.ubicacion ?? null,
-        notas: datos.notas ?? null,
-        creadoPor: integrante.id,
-        ahora: reloj().toISOString(),
+      const id = crearUnaVez(db, { integrante, ruta: 'clientes', clave, datos }, () => {
+        exigirTelefonoLibre(datos.telefono);
+        return repositorio.insertar({
+          nombreCompleto: datos.nombreCompleto,
+          nombreBusqueda: normalizarBusqueda(datos.nombreCompleto),
+          telefono: datos.telefono,
+          ubicacion: datos.ubicacion ?? null,
+          notas: datos.notas ?? null,
+          creadoPor: integrante.id,
+          ahora: reloj().toISOString(),
+        });
       });
       return aClienteApi(obtenerFila(id));
     },

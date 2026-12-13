@@ -20,8 +20,8 @@ export function crearRepositorioClientes(db) {
     porId: db.prepare(`SELECT ${COLUMNAS} FROM clientes c WHERE c.id = ?`),
     idPorTelefono: db.prepare('SELECT id FROM clientes WHERE telefono = ?'),
     insertar: db.prepare(`INSERT INTO clientes
-      (nombre_completo, nombre_busqueda, telefono, ubicacion, notas, creado_por, creado_en, actualizado_en)
-      VALUES (:nombreCompleto, :nombreBusqueda, :telefono, :ubicacion, :notas, :creadoPor, :ahora, :ahora)`),
+      (id, nombre_completo, nombre_busqueda, telefono, ubicacion, notas, creado_por, creado_en, actualizado_en)
+      VALUES ((SELECT ultimo+1 FROM secuencias WHERE entidad='clientes'), :nombreCompleto, :nombreBusqueda, :telefono, :ubicacion, :notas, :creadoPor, :ahora, :ahora)`),
     actualizar: db.prepare(`UPDATE clientes SET nombre_completo = :nombreCompleto,
       nombre_busqueda = :nombreBusqueda, telefono = :telefono, ubicacion = :ubicacion, notas = :notas,
       actualizado_en = :ahora

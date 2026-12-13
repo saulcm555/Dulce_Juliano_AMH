@@ -4,13 +4,13 @@ import { Alert } from 'react-native';
 import { NegocioProvider } from '../src/contexto/NegocioContext';
 import DetallePedidoScreen from '../src/screens/admin/DetallePedidoScreen';
 import { ErrorApi } from '../src/servicios/api';
-import { anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
+import { actualizarPedido, eliminarPedido, anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
 import { obtenerFotoLocal } from '../src/servicios/fotosPedido';
 import { elegirImagen } from '../src/servicios/seleccionImagen';
 import { obtenerToken } from '../src/servicios/tokenSesion';
 import { ACCIONES_ESTADO, motivoBloqueoEstado, validarAbono, validarMotivo } from '../src/utils/detallePedido';
 
-jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
+jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ usuario: { id: 7, rol: 'admin' }, validarSesion: jest.fn() }) }));
 jest.mock('../src/servicios/tokenSesion', () => ({ obtenerToken: jest.fn() }));
 jest.mock('../src/servicios/pedidos', () => ({
   ...jest.requireActual('../src/servicios/pedidos'),
@@ -18,6 +18,8 @@ jest.mock('../src/servicios/pedidos', () => ({
   registrarPago: jest.fn(),
   cambiarEstadoPedido: jest.fn(),
   anularPago: jest.fn(),
+  actualizarPedido: jest.fn(),
+  eliminarPedido: jest.fn(),
   subirImagen: jest.fn(),
 }));
 jest.mock('../src/servicios/seleccionImagen', () => ({ elegirImagen: jest.fn() }));
@@ -31,7 +33,7 @@ const anticipo = {
 /** Pedido DJ-1001 de $35 con un anticipo de $20 (saldo $15). */
 function pedido(cambios = {}) {
   return {
-    id: 1, codigo: 'DJ-1001',
+    id: 1, revision: 3, codigo: 'DJ-1001',
     cliente: { id: 1, nombreCompleto: 'María Zambrano', telefono: '0991234567' },
     especificaciones: { tipoProducto: 'Pastel', sabor: 'Chocolate', relleno: 'Manjar', porciones: 20, diseno: 'Crema rosa' },
     fechaEntrega: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
@@ -104,7 +106,7 @@ describe('detalle del pedido', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Transferencia' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Registrar abono' }));
 
-    expect(registrarPago).toHaveBeenCalledWith(1, { monto: 15, metodo: 'transferencia' });
+    expect(registrarPago).toHaveBeenCalledWith(1, { monto: 15, metodo: 'transferencia' }, 7);
     expect(await screen.findByText('Pedido pagado por completo.')).toBeTruthy();
     expect(screen.getByText('Liquidación · Transferencia')).toBeTruthy();
     expect(obtenerPedido).toHaveBeenCalledTimes(2);
@@ -190,9 +192,9 @@ describe('detalle del pedido', () => {
     obtenerPedido.mockResolvedValue(pedido({ imagenes: { referencia: '/pedidos/1/imagenes/referencia', comprobante: null } }));
     await abrir();
     const imagen = await screen.findByLabelText('Referencia del pastel');
-    expect(obtenerFotoLocal).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'referencia', 'token-prueba');
+    expect(obtenerFotoLocal).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'referencia', 'token-prueba', 7);
     expect(imagen.props.source).toEqual({ uri: expect.stringMatching(/^file:\/\/\/cache\/fotos-pedidos\/pedido-1-referencia/) });
-    expect(obtenerFotoLocal).not.toHaveBeenCalledWith(expect.anything(), 'comprobante', expect.anything());
+    expect(obtenerFotoLocal).not.toHaveBeenCalledWith(expect.anything(), 'comprobante', expect.anything(), 7);
     expect(screen.getByText('Comprobante de pago')).toBeTruthy();
     expect(screen.getByText('Sin foto.')).toBeTruthy();
   });
@@ -253,4 +255,38 @@ describe('detalle del pedido', () => {
     await act(async () => { foto.props.onError({ nativeEvent: { error: 'decode' } }); });
     expect(screen.getByText('No se pudo cargar la foto. Revisa la conexión.')).toBeTruthy();
   });
+});
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@expo/ui/community/datetime-picker', () => ({ DateTimePicker: () => null }));
+jest.mock('../src/components/AvisoFeriado', () => () => null);
+
+test('la edición envía solo cambios y protege el importe cobrado', async () => {
+  obtenerPedido.mockResolvedValue(pedido());
+  await abrir();
+  await fireEvent.press(await screen.findByText('Editar pedido'));
+  expect(screen.getByLabelText('Sabor').props.value).toBe('Chocolate');
+  await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '5');
+  await fireEvent.press(screen.getByText('Guardar cambios'));
+  expect(actualizarPedido).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByLabelText('Costo total (USD)'), '35');
+  await fireEvent.changeText(screen.getByLabelText('Relleno (opcional)'), '');
+  await fireEvent.press(screen.getByText('Guardar cambios'));
+  expect(actualizarPedido).toHaveBeenCalledWith(1, { relleno: null }, 3);
+});
+test('exige el código para borrar un pedido que ya está en elaboración', async () => {
+  obtenerPedido.mockResolvedValue(pedido({ estado: 'en_proceso', pagos: [], montoPagado: 0 }));
+  await abrir();
+  await fireEvent.press(await screen.findByText('Eliminar pedido'));
+  const aceptar = screen.getByRole('button', { name: 'Eliminar definitivamente' });
+  expect(aceptar).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText(/Escribe el código/), 'DJ-1001');
+  await fireEvent.press(aceptar);
+  expect(eliminarPedido).toHaveBeenCalledWith(1, 3);
+});
+
+test('un anticipo anulado sigue bloqueando la eliminación', async () => {
+  obtenerPedido.mockResolvedValue(pedido({ pagos: [{ ...anticipo, anulacion: { motivo: 'Error', anuladoPor: { nombre: 'Ana' } } }], montoPagado: 0 }));
+  await abrir();
+  await screen.findByText('Editar pedido');
+  expect(screen.queryByText('Eliminar pedido')).toBeNull();
 });

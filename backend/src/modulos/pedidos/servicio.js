@@ -1,3 +1,4 @@
+import { crearUnaVez } from '../../compartido/operaciones.js';
 import { ESTADOS_PAGO, ESTADOS_PEDIDO, esFinal, METODOS_PAGO, TRANSICIONES } from '../../compartido/estados.js';
 import { normalizarBusqueda } from '../../compartido/texto.js';
 import { transaccion } from '../../database.js';
@@ -49,6 +50,7 @@ export function aPedidoApi(fila) {
   return {
     id: fila.id,
     codigo: codigoDePedido(fila.id),
+    revision: fila.revision,
     cliente: { id: fila.cliente_id, nombreCompleto: fila.cliente_nombre, telefono: fila.cliente_telefono },
     especificaciones: {
       tipoProducto: fila.tipo_producto,
@@ -115,6 +117,12 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
     return fila;
   };
 
+  const comprobarRevision = (actual, revision) => {
+    if (revision !== undefined && String(actual.revision) !== revision) {
+      throw conflicto('El pedido cambió. Recarga el detalle antes de continuar.');
+    }
+  };
+
   const exigirFechaFutura = (fechaEntrega) => {
     if (Date.parse(fechaEntrega) <= reloj().getTime()) {
       throw datosInvalidos({ fechaEntrega: 'La fecha de entrega debe ser posterior al momento actual.' });
@@ -138,17 +146,17 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
     obtener: detalle,
 
     /** Crea el pedido y, si llega, su anticipo en la misma transacción: o se guardan ambos o ninguno. */
-    crear(cuerpo, integrante) {
+    crear(cuerpo, integrante, clave) {
       const esObjeto = cuerpo !== null && typeof cuerpo === 'object' && !Array.isArray(cuerpo);
       const { anticipo: anticipoCrudo, ...resto } = esObjeto ? cuerpo : {};
       const datos = validar(esObjeto ? resto : cuerpo, REGLAS_PEDIDO);
       const anticipo = validarAnticipo(anticipoCrudo);
-      exigirFechaFutura(datos.fechaEntrega);
-      exigirCliente(datos.clienteId);
-      if (anticipo && anticipo.monto > datos.costoTotal) {
-        throw datosInvalidos({ anticipo: 'El anticipo no puede superar el costo total.' });
-      }
-      const id = transaccion(db, () => {
+      const id = crearUnaVez(db, { integrante, ruta: 'pedidos', clave, datos: { ...datos, anticipo } }, () => {
+        exigirFechaFutura(datos.fechaEntrega);
+        exigirCliente(datos.clienteId);
+        if (anticipo && anticipo.monto > datos.costoTotal) {
+          throw datosInvalidos({ anticipo: 'El anticipo no puede superar el costo total.' });
+        }
         const nuevoId = repositorio.insertar({
           ...aColumnas(datos),
           relleno: datos.relleno ?? null,
@@ -162,10 +170,11 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
       return detalle(id);
     },
 
-    actualizar(id, cuerpo) {
+    actualizar(id, cuerpo, revision) {
       const cambios = validar(cuerpo, REGLAS_PEDIDO, { parcial: true });
       transaccion(db, () => {
         const actual = obtenerFila(id);
+        comprobarRevision(actual, revision);
         if (esFinal(actual.estado)) throw conflicto(`Un pedido ${actual.estado} ya no se puede editar.`);
         if (cambios.fechaEntrega && cambios.fechaEntrega !== actual.fecha_entrega) exigirFechaFutura(cambios.fechaEntrega);
         if (cambios.clienteId) exigirCliente(cambios.clienteId);
@@ -175,6 +184,16 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
         repositorio.actualizar(id, aColumnas(cambios), reloj().toISOString());
       });
       return detalle(id);
+    },
+
+    eliminar(id, revision) {
+      transaccion(db, () => {
+        const actual = obtenerFila(id);
+        comprobarRevision(actual, revision);
+        if (esFinal(actual.estado)) throw conflicto('Los pedidos finalizados se conservan en el historial.');
+        if (repositorio.tieneHistorial(id)) throw conflicto('El pedido tiene pagos registrados, incluso si se anularon.');
+        repositorio.eliminar(actual);
+      });
     },
 
     cambiarEstado(id, cuerpo) {

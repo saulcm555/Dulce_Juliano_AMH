@@ -5,6 +5,7 @@ import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/re
 import { AccesoLocal, useSesion } from '../src/contexto/AccesoLocal';
 import LoginScreens from '../src/screens/LoginScreens';
 import { autenticar, consultarPerfil, ErrorAutenticacion } from '../src/servicios/autenticacion';
+import { cancelarRecordatorios } from '../src/servicios/notificaciones';
 import { eliminarToken, guardarToken, obtenerToken } from '../src/servicios/tokenSesion';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -227,4 +228,15 @@ test('si SecureStore no puede borrar el token bloquea el acceso hasta completar 
   await act(() => result.current.cerrarSesion());
   expect(result.current.estado).toBe('sin-sesion');
   expect(token).toBeNull();
+});
+test('un fallo de avisos permite entrar y salir y limpia las consultas', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  cancelarRecordatorios.mockRejectedValueOnce(new Error('aviso'));
+  const { result } = await sesion();
+  await waitFor(() => expect(result.current.estado).toBe('sin-sesion'));
+  await AsyncStorage.setItem('@dulce_juliano/cache/privada', 'dato');
+  cancelarRecordatorios.mockRejectedValueOnce(new Error('aviso'));
+  await act(() => result.current.cerrarSesion());
+  expect(await AsyncStorage.getItem('@dulce_juliano/cache/privada')).toBeNull();
+  expect(result.current.estado).toBe('sin-sesion');
 });

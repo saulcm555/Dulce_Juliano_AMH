@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.js';
 
 const config = loadConfig();
+const correo = process.env.CHECK_EMAIL || process.env.LAB_EMAIL;
 const baseUrl = (process.env.API_TEST_URL || `http://localhost:${config.port}`).replace(/\/+$/, '');
 try {
   const health = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(15000) });
   assert.equal(health.status, 200);
   const login = (password) => fetch(`${baseUrl}/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ correo: process.env.LAB_EMAIL, password }), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ correo: correo, password }), signal: AbortSignal.timeout(15000),
   });
-  const response = await login(process.env.LAB_PASSWORD);
+  const response = await login(process.env.CHECK_PASSWORD || process.env.LAB_PASSWORD);
   assert.equal(response.status, 200);
   const { accessToken } = await response.json();
   const authorized = await fetch(`${baseUrl}/auth/me`, {
@@ -18,8 +19,8 @@ try {
   });
   assert.equal(authorized.status, 200);
   const perfil = await authorized.json();
-  assert.deepEqual(Object.keys(perfil).sort(), ['correo', 'id', 'nombre']);
-  assert.equal(perfil.correo, process.env.LAB_EMAIL.trim().toLowerCase());
+  assert.deepEqual(Object.keys(perfil).sort(), ['correo', 'id', 'nombre', 'rol']);
+  assert.equal(perfil.correo, correo.trim().toLowerCase());
   assert.equal((await fetch(`${baseUrl}/auth/me`, { signal: AbortSignal.timeout(15000) })).status, 401);
   // Solo lecturas: la comprobación no crea ni modifica datos del negocio.
   const conToken = (ruta) => fetch(`${baseUrl}${ruta}`, {

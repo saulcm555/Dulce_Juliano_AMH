@@ -111,12 +111,7 @@ export function validarPedido(valores, ahora = new Date()) {
   const errores = {};
 
   if (valores.clienteEsNuevo) {
-    errores['cliente.nombreCompleto'] = errorTexto(valores.nombreClienteNuevo, 120, 2);
-    errores['cliente.telefono'] = /^\+?\d{7,15}$/.test(digitosTelefono(valores.telefonoClienteNuevo))
-      ? null
-      : 'Ingresa un teléfono de 7 a 15 dígitos.';
-    errores['cliente.ubicacion'] = valores.ubicacionClienteNuevo.trim() ? errorTexto(valores.ubicacionClienteNuevo, 200) : null;
-    errores['cliente.notas'] = valores.descripcionClienteNuevo.trim().length > 500 ? 'Debe tener como máximo 500 caracteres.' : null;
+    Object.assign(errores, validarCliente(valores));
   } else if (!valores.cliente) {
     errores.clienteId = 'Elige un cliente o registra uno nuevo.';
   }
@@ -174,12 +169,7 @@ export function armarDatosPedido(valores) {
       : {}),
   };
   const clienteNuevo = valores.clienteEsNuevo
-    ? {
-      nombreCompleto: recortar(valores.nombreClienteNuevo),
-      telefono: digitosTelefono(valores.telefonoClienteNuevo),
-      ...(valores.ubicacionClienteNuevo.trim() ? { ubicacion: recortar(valores.ubicacionClienteNuevo) } : {}),
-      ...(valores.descripcionClienteNuevo.trim() ? { notas: valores.descripcionClienteNuevo.trim() } : {}),
-    }
+    ? datosCliente(valores)
     : null;
   return { clienteNuevo, pedido };
 }
@@ -220,4 +210,42 @@ export function leerFechaHora(dia, hora) {
   const resultado = new Date(anio, mes - 1, d, h, m);
   const existe = resultado.getFullYear() === anio && resultado.getMonth() === mes - 1 && resultado.getDate() === d;
   return existe ? resultado : null;
+}
+/** @param {import('../entidades/pedido').Pedido} pedido @returns {ValoresPedido} */
+export function valoresEdicion(pedido) {
+  return {
+    ...valoresIniciales(), ...pedido.especificaciones, cliente: pedido.cliente,
+    relleno: pedido.especificaciones.relleno ?? '', porciones: String(pedido.especificaciones.porciones),
+    notas: pedido.notas ?? '', fechaEntrega: new Date(pedido.fechaEntrega), costoTotal: String(pedido.costoTotal),
+  };
+}
+
+/** Compara la representación normalizada. Los campos opcionales vaciados se envían como null. */
+export function cambiosPedido(original, valores) {
+  const previo = armarDatosPedido(valoresEdicion(original)).pedido;
+  const actual = armarDatosPedido(valores).pedido;
+  return Object.fromEntries(Object.keys({ ...previo, ...actual })
+    .filter((campo) => campo !== 'anticipo' && previo[campo] !== actual[campo])
+    .map((campo) => [campo, actual[campo] ?? null]));
+}
+
+
+export function validarCliente(valores) {
+  const errores = {};
+  errores['cliente.nombreCompleto'] = errorTexto(valores.nombreClienteNuevo, 120, 2);
+  errores['cliente.telefono'] = /^\+?\d{7,15}$/.test(digitosTelefono(valores.telefonoClienteNuevo))
+    ? null
+    : 'Ingresa un teléfono de 7 a 15 dígitos.';
+  errores['cliente.ubicacion'] = valores.ubicacionClienteNuevo.trim() ? errorTexto(valores.ubicacionClienteNuevo, 200) : null;
+  errores['cliente.notas'] = valores.descripcionClienteNuevo.trim().length > 500 ? 'Debe tener como máximo 500 caracteres.' : null;
+  return Object.fromEntries(Object.entries(errores).filter(([, texto]) => texto));
+}
+
+export function datosCliente(valores) {
+  return {
+    nombreCompleto: recortar(valores.nombreClienteNuevo),
+    telefono: digitosTelefono(valores.telefonoClienteNuevo),
+    ...(valores.ubicacionClienteNuevo.trim() ? { ubicacion: recortar(valores.ubicacionClienteNuevo) } : {}),
+    ...(valores.descripcionClienteNuevo.trim() ? { notas: valores.descripcionClienteNuevo.trim() } : {}),
+  };
 }

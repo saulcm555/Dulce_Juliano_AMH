@@ -1,3 +1,4 @@
+import { soloAdministracion } from '../../http/autenticacion.js';
 import { Router } from 'express';
 import multer from 'multer';
 import { datosInvalidos } from '../../http/errores.js';
@@ -30,7 +31,7 @@ export function rutasImagenes(servicio, { maxImagenBytes }) {
     res.type(mime).sendFile(ruta, { cacheControl: false, dotfiles: 'deny' }, (error) => error && next(error));
   });
 
-  router.delete('/:id/imagenes/:tipo', async (req, res) => {
+  router.delete('/:id/imagenes/:tipo', soloAdministracion, async (req, res) => {
     await servicio.quitar(...parametros(req));
     res.status(204).end();
   });

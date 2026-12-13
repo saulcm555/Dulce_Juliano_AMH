@@ -39,6 +39,26 @@ const CAMPOS_NUEVO = [
   },
 ];
 
+export function CamposCliente({ nuevo, errores, alCambiarNuevo, deshabilitado }) {
+  return (
+    <>
+      {CAMPOS_NUEVO.map(({ campo, error, etiqueta, accesible, placeholder = '', ...opciones }) => (
+        <Campo
+          key={campo}
+          {...opciones}
+          etiqueta={etiqueta}
+          etiquetaAccesible={accesible}
+          placeholder={placeholder}
+          valor={nuevo[campo]}
+          alCambiar={(texto) => alCambiarNuevo(campo, texto)}
+          editable={!deshabilitado}
+          error={errores[error]}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * Elige un cliente existente (buscando por nombre o teléfono en la API) o pasa a registrar uno nuevo.
  * @param {{
@@ -48,8 +68,8 @@ const CAMPOS_NUEVO = [
  *   errores: Record<string, string>,
  *   deshabilitado?: boolean,
  *   alElegir: (cliente: ClienteElegido | null) => void,
- *   alCambiarModo: (esNuevo: boolean) => void,
- *   alCambiarNuevo: (campo: CampoClienteNuevo, texto: string) => void,
+ *   alCambiarModo?: (esNuevo: boolean) => void,
+ *   alCambiarNuevo?: (campo: CampoClienteNuevo, texto: string) => void,
  * }} props
  */
 export default function SelectorCliente({
@@ -58,19 +78,7 @@ export default function SelectorCliente({
   if (esNuevo) {
     return (
       <View style={styles.bloque}>
-        {CAMPOS_NUEVO.map(({ campo, error, etiqueta, accesible, placeholder = '', ...opciones }) => (
-          <Campo
-            key={campo}
-            {...opciones}
-            etiqueta={etiqueta}
-            etiquetaAccesible={accesible}
-            placeholder={placeholder}
-            valor={nuevo[campo]}
-            alCambiar={(texto) => alCambiarNuevo(campo, texto)}
-            editable={!deshabilitado}
-            error={errores[error]}
-          />
-        ))}
+        <CamposCliente {...{ nuevo, errores, alCambiarNuevo, deshabilitado }} />
         <Boton
           texto="Buscar un cliente registrado"
           variante="texto"
@@ -108,7 +116,7 @@ export default function SelectorCliente({
       error={errores.clienteId}
       deshabilitado={deshabilitado}
       alElegir={alElegir}
-      alCrearNuevo={() => alCambiarModo(true)}
+      alCrearNuevo={alCambiarModo ? () => alCambiarModo(true) : undefined}
     />
   );
 }
@@ -162,14 +170,14 @@ function BuscadorClientes({ error, deshabilitado, alElegir, alCrearNuevo }) {
         ))}
       </View>
 
-      <Boton
+      {alCrearNuevo ? <Boton
         texto="Cliente nuevo"
         etiqueta="Registrar cliente nuevo"
         variante="secundario"
         icono="person-add-outline"
         alPresionar={alCrearNuevo}
         deshabilitado={deshabilitado}
-      />
+      /> : null}
     </View>
   );
 }

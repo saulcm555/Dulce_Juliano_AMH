@@ -12,6 +12,7 @@ import { API_URL } from '../config/api';
  * comprobante de pago puede tener datos del cliente.
  */
 
+let generacion = 0;
 const CARPETA = 'fotos-pedidos';
 
 /** @typedef {import('../entidades/pedido').Pedido} Pedido */
@@ -32,9 +33,11 @@ function carpeta() {
  * @param {Pick<Pedido, 'id' | 'imagenes' | 'actualizadoEn'>} pedido
  * @param {TipoImagen} tipo
  * @param {string} token
+ * @param {number} [cuenta]
  * @returns {Promise<string | null>}
  */
-export async function obtenerFotoLocal(pedido, tipo, token) {
+export async function obtenerFotoLocal(pedido, tipo, token, cuenta = 0) {
+  const actual = generacion;
   const ruta = pedido.imagenes?.[tipo];
   if (!ruta) return null;
   const url = `${API_URL}${ruta}`;
@@ -47,19 +50,19 @@ export async function obtenerFotoLocal(pedido, tipo, token) {
     return URL.createObjectURL(await respuesta.blob());
   }
 
-  const destino = new File(carpeta(), `pedido-${pedido.id}-${tipo}-${versionSegura(pedido.actualizadoEn)}`);
+  const destino = new File(carpeta(), `${cuenta ? cuenta + '-' : ''}pedido-${pedido.id}-${tipo}-${versionSegura(pedido.actualizadoEn)}`);
   if (destino.exists) return destino.uri;
   const descargado = await File.downloadFileAsync(url, destino, { headers, idempotent: true });
+  if (actual !== generacion) {
+    if (descargado.exists) descargado.delete();
+    return null;
+  }
   return descargado.uri;
 }
 
-/** Borra las fotos descargadas. Nunca lanza: si falla, el sistema las borrará al liberar espacio. */
 export function limpiarFotosDescargadas() {
+  generacion += 1;
   if (Platform.OS === 'web') return;
-  try {
-    const directorio = new Directory(Paths.cache, CARPETA);
-    if (directorio.exists) directorio.delete();
-  } catch (error) {
-    console.warn('No se pudieron borrar las fotos descargadas:', error?.message ?? error);
-  }
+  const directorio = new Directory(Paths.cache, CARPETA);
+  if (directorio.exists) directorio.delete();
 }

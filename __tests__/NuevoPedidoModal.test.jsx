@@ -37,7 +37,7 @@ jest.mock('@expo/ui/community/datetime-picker', () => {
     ),
   };
 });
-jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
+jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ usuario: { id: 8 }, validarSesion: jest.fn() }) }));
 jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn(), crearCliente: jest.fn() }));
 jest.mock('../src/servicios/pedidos', () => ({
   ...jest.requireActual('../src/servicios/pedidos'),
@@ -391,7 +391,7 @@ describe('guardado real', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
 
-    expect(crearPedido).toHaveBeenCalledWith({ ...pedidoEsperado, anticipo: { monto: 15, metodo: 'efectivo' } });
+    expect(crearPedido).toHaveBeenCalledWith({ ...pedidoEsperado, anticipo: { monto: 15, metodo: 'efectivo' } }, 8);
     expect(subirImagen).toHaveBeenCalledWith(9, 'referencia', { uri: 'file:///pastel.jpg', width: 100, height: 100 });
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Pedido guardado', expect.stringContaining('El pedido DJ-1009 se guardó correctamente.'), expect.any(Array), { cancelable: false }
@@ -434,7 +434,7 @@ describe('guardado real', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar pedido' }));
     expect(crearCliente).toHaveBeenCalledTimes(1);
-    expect(crearPedido).toHaveBeenLastCalledWith({ ...pedidoEsperado, clienteId: 12 });
+    expect(crearPedido).toHaveBeenLastCalledWith({ ...pedidoEsperado, clienteId: 12 }, 8);
     expect(Alert.alert).toHaveBeenLastCalledWith(
       'Pedido guardado', expect.stringContaining('DJ-1010'), expect.any(Array), { cancelable: false }
     );
