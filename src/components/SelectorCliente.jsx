@@ -39,6 +39,26 @@ const CAMPOS_NUEVO = [
   },
 ];
 
+export function CamposCliente({ nuevo, errores, alCambiarNuevo, deshabilitado }) {
+  return (
+    <>
+      {CAMPOS_NUEVO.map(({ campo, error, etiqueta, accesible, placeholder = '', ...opciones }) => (
+        <Campo
+          key={campo}
+          {...opciones}
+          etiqueta={etiqueta}
+          etiquetaAccesible={accesible}
+          placeholder={placeholder}
+          valor={nuevo[campo]}
+          alCambiar={(texto) => alCambiarNuevo(campo, texto)}
+          editable={!deshabilitado}
+          error={errores[error]}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * Elige un cliente existente (buscando por nombre o teléfono en la API) o pasa a registrar uno nuevo.
  * @param {{
@@ -58,19 +78,7 @@ export default function SelectorCliente({
   if (esNuevo) {
     return (
       <View style={styles.bloque}>
-        {CAMPOS_NUEVO.map(({ campo, error, etiqueta, accesible, placeholder = '', ...opciones }) => (
-          <Campo
-            key={campo}
-            {...opciones}
-            etiqueta={etiqueta}
-            etiquetaAccesible={accesible}
-            placeholder={placeholder}
-            valor={nuevo[campo]}
-            alCambiar={(texto) => alCambiarNuevo(campo, texto)}
-            editable={!deshabilitado}
-            error={errores[error]}
-          />
-        ))}
+        <CamposCliente {...{ nuevo, errores, alCambiarNuevo, deshabilitado }} />
         <Boton
           texto="Buscar un cliente registrado"
           variante="texto"

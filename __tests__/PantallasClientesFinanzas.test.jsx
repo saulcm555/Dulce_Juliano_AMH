@@ -4,13 +4,13 @@ import { NegocioProvider } from '../src/contexto/NegocioContext';
 import ClientesScreen from '../src/screens/admin/ClientesScreen';
 import FinanzasScreen from '../src/screens/admin/FinanzasScreen';
 import { ErrorApi } from '../src/servicios/api';
-import { listarClientes } from '../src/servicios/clientes';
+import { crearCliente, actualizarCliente, eliminarCliente, listarClientes } from '../src/servicios/clientes';
 import { obtenerResumenFinanzas } from '../src/servicios/finanzas';
 import { enmascararTelefono, mesCorto, nombreMes, textoActividadCliente } from '../src/utils/formato';
 
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
-jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ validarSesion: jest.fn() }) }));
-jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn() }));
+jest.mock('../src/contexto/AccesoLocal', () => ({ useSesion: () => ({ usuario: { rol: 'admin', id: 4 }, validarSesion: jest.fn() }) }));
+jest.mock('../src/servicios/clientes', () => ({ listarClientes: jest.fn(), crearCliente: jest.fn(), actualizarCliente: jest.fn(), eliminarCliente: jest.fn() }));
 jest.mock('../src/servicios/finanzas', () => ({ obtenerResumenFinanzas: jest.fn() }));
 
 const conProveedor = (ui) => render(<NegocioProvider alSesionVencida={jest.fn()}>{ui}</NegocioProvider>);
@@ -91,7 +91,7 @@ describe('Clientes', () => {
     expect(screen.getAllByText(/^Ubicación:/)).toHaveLength(1);
   });
 
-  test('solo permite buscar: no ofrece registrar encargos', async () => {
+  test('gestiona contactos sin registrar encargos', async () => {
     listarClientes.mockResolvedValue(lista([cliente()]));
     await pantalla();
     await screen.findByText('María Zambrano');
@@ -147,4 +147,37 @@ describe('Finanzas', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('Diciembre 2026')).toBeTruthy();
   });
+});
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+test('crea, edita y confirma el borrado de un cliente sin pedidos', async () => {
+  listarClientes.mockResolvedValue(lista([cliente()]));
+  await conProveedor(<ClientesScreen alCerrarSesion={jest.fn()} />);
+  await fireEvent.press(await screen.findByText('Nuevo cliente'));
+  await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'Ana Ruiz');
+  await fireEvent.changeText(screen.getByLabelText('Teléfono del cliente nuevo'), '0991234567');
+  await fireEvent.press(screen.getByText('Guardar cliente'));
+  expect(crearCliente).toHaveBeenCalledWith({ nombreCompleto: 'Ana Ruiz', telefono: '0991234567' }, 4);
+  await fireEvent.press(await screen.findByLabelText('Editar a María Zambrano'));
+  await fireEvent.changeText(screen.getByLabelText('Nombre del cliente nuevo'), 'María Pérez');
+  await fireEvent.press(screen.getByText('Guardar cliente'));
+  expect(actualizarCliente).toHaveBeenCalledWith(1, expect.objectContaining({ nombreCompleto: 'María Pérez' }));
+  await fireEvent.press(await screen.findByLabelText('Editar a María Zambrano'));
+  await fireEvent.press(screen.getByText('Eliminar cliente'));
+  expect(eliminarCliente).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Eliminar definitivamente'));
+  expect(eliminarCliente).toHaveBeenCalledWith(1);
+});
+
+test('mantiene la primera página al fallar la segunda y permite reintentar', async () => {
+  listarClientes.mockResolvedValueOnce(lista([cliente()], 101))
+    .mockRejectedValueOnce(new Error('Sin conexión'))
+    .mockResolvedValueOnce(lista([cliente(), cliente({ id: 101, nombreCompleto: 'Ana Ruiz' })], 101));
+  await conProveedor(<ClientesScreen alCerrarSesion={jest.fn()} />);
+  await fireEvent.press(await screen.findByText('Cargar más'));
+  expect(screen.getByText('María Zambrano')).toBeTruthy();
+  await fireEvent.press(await screen.findByText('Reintentar página'));
+  expect(await screen.findByText('Ana Ruiz')).toBeTruthy();
+  expect(listarClientes).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }));
+  expect(screen.getAllByText('María Zambrano')).toHaveLength(1);
 });

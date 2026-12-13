@@ -111,12 +111,7 @@ export function validarPedido(valores, ahora = new Date()) {
   const errores = {};
 
   if (valores.clienteEsNuevo) {
-    errores['cliente.nombreCompleto'] = errorTexto(valores.nombreClienteNuevo, 120, 2);
-    errores['cliente.telefono'] = /^\+?\d{7,15}$/.test(digitosTelefono(valores.telefonoClienteNuevo))
-      ? null
-      : 'Ingresa un teléfono de 7 a 15 dígitos.';
-    errores['cliente.ubicacion'] = valores.ubicacionClienteNuevo.trim() ? errorTexto(valores.ubicacionClienteNuevo, 200) : null;
-    errores['cliente.notas'] = valores.descripcionClienteNuevo.trim().length > 500 ? 'Debe tener como máximo 500 caracteres.' : null;
+    Object.assign(errores, validarCliente(valores));
   } else if (!valores.cliente) {
     errores.clienteId = 'Elige un cliente o registra uno nuevo.';
   }
@@ -174,12 +169,7 @@ export function armarDatosPedido(valores) {
       : {}),
   };
   const clienteNuevo = valores.clienteEsNuevo
-    ? {
-      nombreCompleto: recortar(valores.nombreClienteNuevo),
-      telefono: digitosTelefono(valores.telefonoClienteNuevo),
-      ...(valores.ubicacionClienteNuevo.trim() ? { ubicacion: recortar(valores.ubicacionClienteNuevo) } : {}),
-      ...(valores.descripcionClienteNuevo.trim() ? { notas: valores.descripcionClienteNuevo.trim() } : {}),
-    }
+    ? datosCliente(valores)
     : null;
   return { clienteNuevo, pedido };
 }
@@ -237,4 +227,25 @@ export function cambiosPedido(original, valores) {
   return Object.fromEntries(Object.keys({ ...previo, ...actual })
     .filter((campo) => campo !== 'anticipo' && previo[campo] !== actual[campo])
     .map((campo) => [campo, actual[campo] ?? null]));
+}
+
+
+export function validarCliente(valores) {
+  const errores = {};
+  errores['cliente.nombreCompleto'] = errorTexto(valores.nombreClienteNuevo, 120, 2);
+  errores['cliente.telefono'] = /^\+?\d{7,15}$/.test(digitosTelefono(valores.telefonoClienteNuevo))
+    ? null
+    : 'Ingresa un teléfono de 7 a 15 dígitos.';
+  errores['cliente.ubicacion'] = valores.ubicacionClienteNuevo.trim() ? errorTexto(valores.ubicacionClienteNuevo, 200) : null;
+  errores['cliente.notas'] = valores.descripcionClienteNuevo.trim().length > 500 ? 'Debe tener como máximo 500 caracteres.' : null;
+  return Object.fromEntries(Object.entries(errores).filter(([, texto]) => texto));
+}
+
+export function datosCliente(valores) {
+  return {
+    nombreCompleto: recortar(valores.nombreClienteNuevo),
+    telefono: digitosTelefono(valores.telefonoClienteNuevo),
+    ...(valores.ubicacionClienteNuevo.trim() ? { ubicacion: recortar(valores.ubicacionClienteNuevo) } : {}),
+    ...(valores.descripcionClienteNuevo.trim() ? { notas: valores.descripcionClienteNuevo.trim() } : {}),
+  };
 }
