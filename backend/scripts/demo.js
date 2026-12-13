@@ -17,7 +17,7 @@ const db = openDatabase(config.databasePath);
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 function cargarDemo() {
-  const integrante = db.prepare('SELECT id, nombre FROM integrantes ORDER BY id LIMIT 1').get();
+  const integrante = db.prepare("SELECT id, nombre FROM integrantes WHERE activo=1 AND rol='admin' ORDER BY id LIMIT 1").get();
   if (!integrante) throw new Error('Ejecuta primero npm run setup.');
   if (db.prepare('SELECT count(*) AS total FROM clientes').get().total > 0) {
     console.log('La base ya tiene clientes; no se cargaron datos de demostración.');

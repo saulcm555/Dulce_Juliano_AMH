@@ -79,8 +79,8 @@ export const openapi = {
         properties: { message: { type: 'string' }, errores: { type: 'object', additionalProperties: { type: 'string' } } },
       },
       Perfil: {
-        type: 'object', additionalProperties: false, required: ['id', 'nombre', 'correo'],
-        properties: { id: { type: 'integer', example: 1 }, nombre: { type: 'string', example: 'Integrante de laboratorio' }, correo: { type: 'string', format: 'email', example: 'integrante@dulcejuliano.test' } },
+        type: 'object', additionalProperties: false, required: ['id', 'nombre', 'correo', 'rol'],
+        properties: { id: { type: 'integer', example: 1 }, nombre: { type: 'string', example: 'Integrante de laboratorio' }, rol: { type: 'string', enum: ['admin', 'personal'] }, correo: { type: 'string', format: 'email', example: 'integrante@dulcejuliano.test' } },
       },
       Paginacion: {
         type: 'object', required: ['pagina', 'limite', 'total'],
@@ -185,6 +185,16 @@ export const openapi = {
     '/health': { get: { tags: ['Estado'], summary: 'Comprobar conectividad', responses: {
       200: ok('Servidor disponible', { type: 'object', properties: { status: { type: 'string', enum: ['ok'] } } }),
     } } },
+    '/auth/registro': { post: {
+      tags: ['Autenticación'], summary: 'Dar de alta al personal mediante invitación',
+      requestBody: cuerpo({ type: 'object', additionalProperties: false, required: ['nombre','correo','password','codigo'], properties: {
+        nombre: { type: 'string', maxLength: 100 }, correo: { type: 'string', format: 'email' },
+        password: { type: 'string', format: 'password', minLength: 12, maxLength: 256 },
+        codigo: { type: 'string', format: 'password', maxLength: 256 },
+      } }),
+      responses: { 201: ok('Personal registrado', ref('Perfil')), 400: error('Datos inválidos'), 403: error('Invitación inválida o registro cerrado'),
+        409: error('Correo ocupado'), 429: error('Demasiados intentos') },
+    } },
     '/auth/login': { post: {
       tags: ['Autenticación'], summary: 'Ingresar con correo y contraseña',
       requestBody: cuerpo({ type: 'object', required: ['correo', 'password'], properties: {
@@ -210,7 +220,7 @@ export const openapi = {
       responses: { 200: ok('Cuenta actualizada y token vigente', { type: 'object', properties: { usuario: ref('Perfil'), accessToken: { type: 'string' } } }),
         400: error('Datos inválidos o contraseña actual incorrecta'), 401: error('Sesión vencida'), 409: error('Correo ocupado o edición simultánea'), 429: error('Demasiados intentos') },
     }, get: { tags: ['Autenticación'], summary: 'Obtener el perfil del integrante autorizado', ...privado, responses: {
-      200: ok('Únicamente id, nombre y correo', ref('Perfil')),
+      200: ok('Perfil público y rol', ref('Perfil')),
       401: error('Token ausente, inválido, vencido o integrante inexistente'),
     } } },
 
@@ -234,7 +244,7 @@ export const openapi = {
       },
       delete: {
         tags: ['Clientes'], summary: 'Eliminar un cliente sin pedidos', ...privado,
-        responses: { 204: sinContenido, ...errores, ...noExiste, 409: error('Tiene pedidos registrados') },
+        responses: { 204: sinContenido, 403: error('Solo administración'), ...errores, ...noExiste, 409: error('Tiene pedidos registrados') },
       },
     },
 
@@ -290,7 +300,7 @@ export const openapi = {
         tags: ['Pagos'], summary: 'Anular un pago registrado por error', ...privado,
         description: 'Los pagos no se borran. El pago anulado sigue en el historial con `anulacion` (fecha, motivo y quién lo anuló), deja de sumar al monto pagado y a Finanzas, y no tiene `tipo`. La anulación es definitiva; para corregir un monto, anula y registra otro pago.',
         requestBody: cuerpo({ type: 'object', additionalProperties: false, required: ['motivo'], properties: { motivo: { type: 'string', minLength: 3, maxLength: 300, example: 'Monto digitado por error' } } }),
-        responses: { 200: ok('Pago anulado', ref('Pago')), ...errores, ...noExiste, 409: error('Ya estaba anulado o el pedido está finalizado') },
+        responses: { 403: error('Solo administración'), 200: ok('Pago anulado', ref('Pago')), ...errores, ...noExiste, 409: error('Ya estaba anulado o el pedido está finalizado') },
       },
     },
     '/pedidos/{id}/imagenes/{tipo}': {
@@ -305,7 +315,7 @@ export const openapi = {
         tags: ['Imágenes'], summary: 'Descargar la imagen', ...privado,
         responses: { 200: { description: 'Imagen', content: { 'image/jpeg': {}, 'image/png': {}, 'image/webp': {} } }, ...errores, ...noExiste },
       },
-      delete: { tags: ['Imágenes'], summary: 'Quitar la imagen', ...privado, responses: { 204: sinContenido, ...errores, ...noExiste } },
+      delete: { tags: ['Imágenes'], summary: 'Quitar la imagen', ...privado, responses: { 403: error('Solo administración'), 204: sinContenido, ...errores, ...noExiste } },
     },
     '/finanzas/resumen': { get: {
       tags: ['Finanzas'], summary: 'Cobrado del mes, saldo pendiente e ingresos mensuales', ...privado,

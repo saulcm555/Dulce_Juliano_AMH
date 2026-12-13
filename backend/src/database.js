@@ -98,6 +98,10 @@ export const MIGRACIONES = [
    END;`,
   'ALTER TABLE clientes ADD COLUMN ubicacion TEXT;',
   `ALTER TABLE integrantes ADD COLUMN version_sesion INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE integrantes ADD COLUMN rol TEXT NOT NULL DEFAULT 'personal' CHECK(rol IN ('admin','personal'));
+   ALTER TABLE integrantes ADD COLUMN activo INTEGER NOT NULL DEFAULT 0 CHECK(activo IN (0,1));
+   UPDATE integrantes SET rol='admin', activo=1 WHERE id=(SELECT MIN(id) FROM integrantes);
+   UPDATE integrantes SET version_sesion=version_sesion+1 WHERE activo=0;`,
 ];
 
 export function openDatabase(filename) {
@@ -152,8 +156,8 @@ export async function seedMember(db, { correo, nombre, password }) {
     throw new Error('Configura LAB_EMAIL, LAB_NAME y LAB_PASSWORD (12 a 256 caracteres) en backend/.env.');
   }
   const hash = await hashPassword(password);
-  const alta = db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash)
-    SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM integrantes)`)
+  const alta = db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash, rol, activo)
+    SELECT ?, ?, ?, 'admin', 1 WHERE NOT EXISTS (SELECT 1 FROM integrantes)`)
     .run(nombre.trim(), correo.trim().toLowerCase(), hash);
   return alta.changes === 1;
 }

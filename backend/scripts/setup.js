@@ -8,6 +8,7 @@ import { openDatabase, seedMember } from '../src/database.js';
 const filename = path.join(backendRoot, '.env');
 if (!existsSync(filename)) {
   const template = readFileSync(path.join(backendRoot, '.env.example'), 'utf8')
+    .replace(/^CODIGO_INVITACION=.*$/m, `CODIGO_INVITACION=${randomBytes(12).toString('hex')}`)
     .replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(48).toString('hex')}`)
     .replace(/^LAB_PASSWORD=.*$/m, `LAB_PASSWORD=${randomBytes(18).toString('base64url')}`);
   writeFileSync(filename, template, { flag: 'wx', mode: 0o600 });

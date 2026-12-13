@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 describe('autenticación HTTP real con SQLite', () => {
-  it('solo la cuenta principal puede ingresar o usar un token anterior de otra cuenta', async () => {
+  it('repetir el seed no habilita otra cuenta ni sus tokens', async () => {
     await seedMember(db, { correo: 'segunda@example.test', password: 'otra-clave-valida-123', nombre: 'Otra cuenta' });
     assert.equal((await login({ correo: 'segunda@example.test', password: 'otra-clave-valida-123' })).status, 401);
     assert.equal((await profile(`Bearer ${token({ subject: '2' })}`)).status, 401);
@@ -51,7 +51,7 @@ describe('autenticación HTTP real con SQLite', () => {
     const authorized = await profile(`Bearer ${session.accessToken}`);
     assert.equal(authorized.status, 200);
     assert.equal(authorized.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await authorized.json(), { id: 1, nombre: member.nombre, correo: member.correo });
+    assert.deepEqual(await authorized.json(), { id: 1, nombre: member.nombre, correo: member.correo, rol: 'admin' });
     assert.equal((await profile()).status, 401);
   });
 
@@ -138,7 +138,7 @@ describe('edición de la cuenta', () => {
     const res = await editar({ nombre: 'Mi negocio' });
     assert.equal(res.status, 200);
     const datos = await res.json();
-    assert.deepEqual(datos.usuario, { id: 1, nombre: 'Mi negocio', correo: credentials.correo });
+    assert.deepEqual(datos.usuario, { id: 1, nombre: 'Mi negocio', correo: credentials.correo, rol: 'admin' });
     assert.equal((await profile(`Bearer ${datos.accessToken}`)).status, 200);
   });
   it('rechaza el cambio sensible sin clave actual o con clave incorrecta sin modificar nada', async () => {

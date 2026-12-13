@@ -19,7 +19,7 @@ try {
   });
   assert.equal(authorized.status, 200);
   const perfil = await authorized.json();
-  assert.deepEqual(Object.keys(perfil).sort(), ['correo', 'id', 'nombre']);
+  assert.deepEqual(Object.keys(perfil).sort(), ['correo', 'id', 'nombre', 'rol']);
   assert.equal(perfil.correo, correo.trim().toLowerCase());
   assert.equal((await fetch(`${baseUrl}/auth/me`, { signal: AbortSignal.timeout(15000) })).status, 401);
   // Solo lecturas: la comprobación no crea ni modifica datos del negocio.

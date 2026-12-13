@@ -58,3 +58,34 @@ describe('seguridad de la API', () => {
     assert.deepEqual(respuesta.body, { message: 'No se pudo procesar la solicitud.' });
   });
 });
+describe('invitaciones y permisos', () => {
+  const invitado = { nombre: 'Prueba', correo: ' Prueba@example.test ', password: 'clave-de-prueba-123', codigo: 'invitacion-de-prueba' };
+  const alta = (cambios = {}) => entorno.api('POST', '/auth/registro', { ...invitado, ...cambios }, { token: null });
+  it('cierra el registro sin configuración, rechaza elevación y controla altas simultáneas', async () => {
+    assert.equal((await alta()).status, 403);
+    entorno.config.invitacion = invitado.codigo;
+    assert.equal((await alta({ rol: 'admin' })).status, 400);
+    assert.equal((await alta({ codigo: 'invalido' })).status, 403);
+    const altas = await Promise.all([alta(), alta()]);
+    assert.deepEqual(altas.map(r => r.status).sort(), [201,409]);
+    assert.deepEqual(altas.find(r => r.status === 201).body, { id: 2, nombre: 'Prueba', correo: 'prueba@example.test', rol: 'personal' });
+    entorno.config.invitacion = 'otra-invitacion-larga';
+    assert.equal((await alta()).status, 403);
+  });
+  it('permite compartir datos sin dar permisos de administración', async () => {
+    entorno.config.invitacion = invitado.codigo;
+    await alta();
+    const { body } = await entorno.api('POST','/auth/login',invitado);
+    const opciones = { token: body.accessToken };
+    assert.ok(opciones.token);
+    const cliente = await entorno.crearCliente();
+    assert.equal((await entorno.api('GET','/clientes/1',undefined,opciones)).body.id, cliente.id);
+    for (const [metodo, ruta] of [['DELETE','/clientes/1'],['DELETE','/pedidos/1/imagenes/referencia'],['POST','/pedidos/1/pagos/1/anulacion']]) {
+      assert.equal((await entorno.api(metodo,ruta,undefined,opciones)).status,403);
+    }
+    assert.equal((await entorno.api('PATCH','/auth/me',{ rol:'admin' },opciones)).status,400);
+    entorno.db.exec('UPDATE integrantes SET activo=0 WHERE id=2');
+    assert.equal((await entorno.api('GET','/auth/me',undefined,opciones)).status,401);
+    assert.equal((await entorno.api('POST','/auth/login',invitado)).status,401);
+  });
+});

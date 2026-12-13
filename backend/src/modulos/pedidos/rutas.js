@@ -1,3 +1,4 @@
+import { soloAdministracion } from '../../http/autenticacion.js';
 import { Router } from 'express';
 import { idDeRuta, paginacion } from '../../http/validacion.js';
 import { validarFiltros } from './servicio.js';
@@ -27,7 +28,7 @@ export function rutasPedidos({ pedidos, pagos }) {
     const pago = pagos.registrar(idPedido(req), req.body, req.integrante);
     res.status(201).json(pago);
   });
-  router.post('/:id/pagos/:pagoId/anulacion', (req, res) => {
+  router.post('/:id/pagos/:pagoId/anulacion', soloAdministracion, (req, res) => {
     res.json(pagos.anular(idPedido(req), idDeRuta(req.params.pagoId, 'pago'), req.body, req.integrante));
   });
 

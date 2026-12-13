@@ -19,6 +19,7 @@ export function loadConfig(env = process.env) {
   if (!OFFSET_ZONA.test(offsetZonaHoraria)) throw new Error('OFFSET_ZONA_HORARIA debe tener el formato ±hh:mm.');
   return {
     jwtSecret: env.JWT_SECRET,
+    invitacion: env.CODIGO_INVITACION?.trim() || '',
     port,
     host: env.HOST || '0.0.0.0',
     tokenTtlSeconds,
