@@ -12,3 +12,7 @@
 EstadoLista y useConsulta ya resuelven carga, error, vacío, reintento y caché en las consultas de Inicio, Pedidos, Clientes, Finanzas y Feriados. Los formateadores siguen en utils/formato.js. Se mantienen las ventanas predeterminadas de virtualización hasta medir en dispositivo.
 
 Mediciones de tiempo, memoria y fluidez pendientes en la [plantilla de rendimiento](../pruebas/plan-de-pruebas-manuales.md#pruebas-de-rendimiento).
+
+## Paginación de la versión 4
+
+Pedidos y Clientes conservan FlatList y los filtros diferidos. Se pueden solicitar páginas de hasta 100 elementos. La prueba `Paginacion.test.jsx` recorre 205 registros y comprueba doble toque y recarga. La prueba de Clientes cubre error en la segunda página y reintento. Siguen pendientes los tiempos y la observación de fluidez en dispositivo.

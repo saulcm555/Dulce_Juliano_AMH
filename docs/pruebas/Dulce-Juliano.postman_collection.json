@@ -1,0 +1,1079 @@
+{
+  "info": {
+    "name": "Dulce Juliano · Pruebas de entrega",
+    "description": "Ejecutar en orden sobre una base exclusiva de pruebas. Usa un entorno local para adminCorreo, adminClave e invitacion. Crea datos ficticios y conserva el historial de cobros.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "adminCorreo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminClave",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitacion",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Disponibilidad de la API",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health",
+        "description": "Disponibilidad de la API"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const serie = Date.now().toString();",
+              "pm.variables.set('serie', serie);",
+              "pm.variables.set('telefono', '09' + serie.slice(-8));",
+              "pm.variables.set('correo', 'prueba' + serie + '@example.test');",
+              "pm.variables.set('entrega', new Date(Date.now() + 172800000).toISOString());",
+              "pm.variables.set('clavePersonal', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('status', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Denegar consulta sin sesión",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/clientes",
+        "description": "Denegar consulta sin sesión"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Registrar personal invitado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/registro",
+        "description": "Registrar personal invitado",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Personal de prueba\",\n  \"correo\": \"{{correo}}\",\n  \"password\": \"{{clavePersonal}}\",\n  \"codigo\": \"{{invitacion}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test('rol', () => pm.expect(pm.response.json().rol).to.eql('personal'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Rechazar correo duplicado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/registro",
+        "description": "Rechazar correo duplicado",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Personal de prueba\",\n  \"correo\": \"{{correo}}\",\n  \"password\": \"{{clavePersonal}}\",\n  \"codigo\": \"{{invitacion}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Ingresar como personal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Ingresar como personal",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"{{correo}}\",\n  \"password\": \"{{clavePersonal}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.variables.set('personal', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 · Ingresar como administración",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Ingresar como administración",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"password\": \"{{adminClave}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.variables.set('admin', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 · Verificar permisos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/me",
+        "description": "Verificar permisos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('rol', () => pm.expect(pm.response.json().rol).to.eql('admin'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 · Validar campos de cliente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes",
+        "description": "Validar campos de cliente",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"A\",\n  \"telefono\": \"abc\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 · Crear cliente",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "cliente-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes",
+        "description": "Crear cliente",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Persona de prueba\",\n  \"telefono\": \"{{telefono}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set('clienteId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 · Leer cliente compartido",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes/{{clienteId}}",
+        "description": "Leer cliente compartido"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('id', () => pm.expect(pm.response.json().id).to.eql(+pm.variables.get('clienteId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 · Editar ubicación",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes/{{clienteId}}",
+        "description": "Editar ubicación",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ubicacion\": \"Dirección de prueba\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('ubicacion', () => pm.expect(pm.response.json().ubicacion).to.eql('Dirección de prueba'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 · Denegar borrado al personal",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes/{{clienteId}}",
+        "description": "Denegar borrado al personal"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 · Crear pedido sin pagos",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "pedido-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos",
+        "description": "Crear pedido sin pagos",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"clienteId\": {{clienteId}},\n  \"tipoProducto\": \"Pastel\",\n  \"sabor\": \"Nuez\",\n  \"porciones\": 8,\n  \"diseno\": \"Flores\",\n  \"fechaEntrega\": \"{{entrega}}\",\n  \"costoTotal\": 45\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set('pedidoId', pm.response.json().id);",
+              "pm.variables.set('revision', pm.response.json().revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 · Consultar el pedido",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Consultar el pedido"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('costoTotal', () => pm.expect(pm.response.json().costoTotal).to.eql(45));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 · Editar el pedido",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-Revision",
+            "value": "{{revision}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Editar el pedido",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sabor\": \"Mora\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('especificaciones.sabor', () => pm.expect(pm.response.json().especificaciones.sabor).to.eql('Mora'));",
+              "pm.variables.set('revision', pm.response.json().revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 · Denegar eliminación al personal",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Denegar eliminación al personal"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 · Eliminar pedido sin pagos",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Revision",
+            "value": "{{revision}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Eliminar pedido sin pagos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 · Confirmar ausencia",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Confirmar ausencia"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 · Eliminar cliente sin relaciones",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes/{{clienteId}}",
+        "description": "Eliminar cliente sin relaciones"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 · Crear cliente para cobros",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes",
+        "description": "Crear cliente para cobros",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Cliente de abonos\",\n  \"telefono\": \"{{telefono}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set('clienteId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 · Crear pedido para cobros",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "cobrar-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos",
+        "description": "Crear pedido para cobros",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"clienteId\": {{clienteId}},\n  \"tipoProducto\": \"Pastel\",\n  \"sabor\": \"Nuez\",\n  \"porciones\": 8,\n  \"diseno\": \"Flores\",\n  \"fechaEntrega\": \"{{entrega}}\",\n  \"costoTotal\": 45\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set('pedidoId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 · Bloquear borrado de cliente con pedidos",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/clientes/{{clienteId}}",
+        "description": "Bloquear borrado de cliente con pedidos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 · Registrar un abono",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "abono-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}/pagos",
+        "description": "Registrar un abono",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"monto\": 12,\n  \"metodo\": \"efectivo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.variables.set('pagoId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 · Repetir sin duplicar el abono",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "abono-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}/pagos",
+        "description": "Repetir sin duplicar el abono",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"monto\": 12,\n  \"metodo\": \"efectivo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test('id', () => pm.expect(pm.response.json().id).to.eql(+pm.variables.get('pagoId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 · Rechazar un monto diferente con la misma clave",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Idempotency-Key",
+            "value": "abono-{{serie}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}/pagos",
+        "description": "Rechazar un monto diferente con la misma clave",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"monto\": 15,\n  \"metodo\": \"efectivo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 · Comprobar saldo y un solo abono",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Comprobar saldo y un solo abono"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('saldoPendiente', () => pm.expect(pm.response.json().saldoPendiente).to.eql(33));",
+              "pm.test('pagos.length', () => pm.expect(pm.response.json().pagos.length).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 · Bloquear eliminación con pago",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Bloquear eliminación con pago"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 · Denegar anulación al personal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{personal}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}/pagos/{{pagoId}}/anulacion",
+        "description": "Denegar anulación al personal",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"motivo\": \"Corrección de prueba\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 · Anular pago con motivo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}/pagos/{{pagoId}}/anulacion",
+        "description": "Anular pago con motivo",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"motivo\": \"Corrección de prueba\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 · Conservar el historial anulado",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Conservar el historial anulado"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31 · Verificar saldo después de anular",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/pedidos/{{pedidoId}}",
+        "description": "Verificar saldo después de anular"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test('saldoPendiente', () => pm.expect(pm.response.json().saldoPendiente).to.eql(45));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32 · Consultar finanzas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ],
+        "url": "{{baseUrl}}/finanzas/resumen",
+        "description": "Consultar finanzas"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

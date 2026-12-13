@@ -1,8 +1,8 @@
 # Dulce Juliano
 
-Alcance actual: organizador de uso individual, con una cuenta principal y recordatorios locales de entregas. Los clientes son contactos del negocio, sin acceso a la app. Consulta el [funcionamiento y la validación de los avisos](docs/recordatorios-entregas.md).
+Dulce Juliano organiza los pedidos de una pastelería. Cada integrante usa su propia cuenta y comparte clientes, pedidos y finanzas con el equipo. Los clientes son contactos del negocio. Los [recordatorios de entrega](docs/recordatorios-entregas.md) son locales.
 
-Esta rama integra el backend de autenticación y el login móvil sobre `Stalin/Publicaciones-api`. No requiere instalar un servidor de base de datos: SQLite se crea como archivo local. Requisito: **Node.js 22.14 o superior** y npm. Node 22 puede mostrar un aviso experimental de su módulo SQLite.
+La app usa Expo SDK 58, React Native y Expo Router. La API usa Express 5 y SQLite. Se requiere **Node.js 22.14 o superior** y npm. Node 22 puede mostrar un aviso experimental de SQLite.
 
 ## Arranque rápido
 
@@ -20,7 +20,23 @@ Opcional, para tener clientes y pedidos de ejemplo (solo actúa si la base no ti
 npm run backend:demo
 ```
 
-`backend:setup` genera `backend/.env` con una clave de firma y una contraseña aleatorias, y crea el integrante de laboratorio. Repetirlo conserva la configuración y actualiza la misma cuenta sin duplicarla. **La contraseña se consulta en `LAB_PASSWORD` dentro de ese archivo local; no se imprime en consola.** El correo está en `LAB_EMAIL` y el nombre en `LAB_NAME`.
+En la primera instalación, `backend:setup` crea el archivo privado `backend/.env` con contraseña, secreto de firma y código de invitación aleatorios. Solo crea la cuenta de administración si la base no tiene integrantes. Repetirlo conserva el correo, la contraseña y el historial.
+
+### Incorporar personal
+
+1. Para el primer ingreso del administrador, consultar `LAB_EMAIL` y `LAB_PASSWORD` en el servidor. Cambiar el perfil en Ajustes.
+2. Compartir por un canal privado el valor de `CODIGO_INVITACION` con quien debe acceder. En una instalación anterior, añadir esa variable con un valor aleatorio de 12 a 256 caracteres y reiniciar la API. El valor vacío cierra las altas.
+3. En la pantalla de acceso, pulsar **Crear cuenta con invitación**, completar los campos y volver al login. El servidor asigna el rol de personal. Rotar el código después de las altas previstas.
+
+| Operación | Personal | Administración |
+|---|---|---|
+| Consultar, crear y editar clientes y pedidos, cambiar el estado y registrar abonos | Sí | Sí |
+| Consultar finanzas y editar el propio perfil | Sí | Sí |
+| Eliminar clientes sin pedidos, pedidos elegibles o quitar una imagen | No | Sí |
+| Anular un pago vigente con motivo, en un pedido activo | No | Sí |
+| Borrar pagos o editar credenciales ajenas | No | No |
+
+En bases antiguas la cuenta que ya podía ingresar conserva la administración. Las otras cuentas históricas quedan inactivas para evitar accesos accidentales. Revisarlas antes de habilitar cualquier acceso.
 
 Configura el destino (elige un solo comando):
 
@@ -48,7 +64,7 @@ En otra terminal inicia Expo:
 npm start -- --clear
 ```
 
-Entra usando la cuenta de `backend/.env`. Hoy mostrará el nombre recibido de `/auth/me` y, si ejecutaste `backend:demo`, los pedidos, clientes y finanzas de ejemplo. Swagger: **http://localhost:3000/docs**. Contrato: **http://localhost:3000/openapi.json**.
+Entra con una cuenta activa. Hoy mostrará el nombre de `/auth/me` y, si ejecutaste `backend:demo`, los pedidos, clientes y finanzas de ejemplo. [Swagger](http://localhost:3000/docs) y [OpenAPI](http://localhost:3000/openapi.json) permiten consultar el contrato.
 
 Con la API iniciada, `npm run backend:check` comprueba la cuenta y los endpoints reales sin imprimir claves ni tokens.
 
@@ -57,15 +73,15 @@ Con la API iniciada, `npm run backend:check` comprueba la cuenta y los endpoints
 1. Conecta el PC y el teléfono a la misma red. El backend escucha en `0.0.0.0:3000` y muestra sus URLs de red al arrancar.
 2. Abre `http://IP_DEL_PC:3000/health` en el navegador del teléfono. Debe mostrar `{"status":"ok"}`. Si no responde, revisa la IP, aislamiento de clientes de la Wi-Fi y el permiso de Node/puerto 3000 en el firewall de la red privada.
 3. Ejecuta `configurar:api` con esa IP y reinicia Expo. `localhost` en un teléfono apunta al propio teléfono.
-4. Comparte por el canal privado del equipo la URL y la cuenta local de laboratorio. No compartas `JWT_SECRET`, la base SQLite ni tokens; no adjuntes el `.env` entero. Esta implementación no envía mensajes al equipo automáticamente.
+4. Comparte únicamente el origen de la API y la invitación por un canal privado. Conserva el archivo de entorno, la base, las claves y los tokens en el servidor.
 
-La URL está únicamente en `.env` (`EXPO_PUBLIC_API_URL`); el código la lee en `src/config/api.js`. Las variables `EXPO_PUBLIC_*` son públicas: nunca colocar secretos allí. Si no existe `.env`, la app usa el emulador Android o localhost en las demás plataformas. Para un build móvil que bloquee HTTP o una conexión fuera de la LAN, usa una URL HTTPS propia y configúrala con el mismo comando. No se configura despliegue ni túnel público.
+Para desarrollo, el script escribe `EXPO_PUBLIC_API_URL` en `.env`. Los valores públicos quedan en el paquete. El APK interno toma la dirección de `preview-local` en `eas.json`. Cambiarla requiere recompilar. Limita HTTP a una LAN de pruebas con datos ficticios. Para una API accesible fuera de ella, utiliza HTTPS y el perfil `preview`.
 
 ## Cambios sencillos
 
 | Necesidad | Ajuste |
 | --- | --- |
-| Otro correo, nombre o contraseña de laboratorio | Editar `LAB_EMAIL`, `LAB_NAME`, `LAB_PASSWORD` en `backend/.env`; ejecutar `npm run backend:setup`. Contraseña mínima: 12 caracteres. Cambiar el correo crea otra cuenta. |
+| Cambiar las credenciales | Usar Ajustes → Cuenta. Para probar una cuenta ya editada, configurar `CHECK_EMAIL` y `CHECK_PASSWORD` en el servidor. |
 | Cambiar vigencia | `TOKEN_TTL_SECONDS` en `backend/.env` y reiniciar API. Afecta tokens nuevos. Para demostrar vencimiento, usar `15`, entrar y esperar la siguiente validación (máximo 60 s) o volver de segundo plano. |
 | Invalidar todos los tokens | Cambiar `JWT_SECRET` por una clave aleatoria de al menos 32 bytes y reiniciar API. |
 | Otro puerto | `PORT` en `backend/.env`, reiniciar API y configurar la URL de la app con ese puerto. |
@@ -74,7 +90,7 @@ La URL está únicamente en `.env` (`EXPO_PUBLIC_API_URL`); el código la lee en
 | Imágenes de pedidos | `IMAGENES_PATH` (carpeta) y `MAX_IMAGEN_MB` (tamaño máximo, 5 por defecto) en `backend/.env`. |
 | Zona horaria de Finanzas | `OFFSET_ZONA_HORARIA` en `backend/.env` (`-05:00` para Ecuador continental). |
 
-Las contraseñas se almacenan como hashes scrypt con sal. Los JWT usan HS256 y verifican firma, algoritmo, emisor, audiencia y vencimiento. El servidor solo devuelve `id`, `nombre`, `correo` en el perfil. Hay límite de 30 intentos de login por IP cada 15 minutos; `429` implica esperar o reiniciar la API de laboratorio.
+El servidor guarda contraseñas con scrypt y sal y verifica la firma, el emisor, la audiencia, la versión y la vigencia del JWT. El perfil incluye `id`, `nombre`, `correo` y `rol`. Cada IP dispone de 30 intentos de acceso y 10 de registro por 15 minutos.
 
 ## Sesión y navegación
 
@@ -83,8 +99,8 @@ Las contraseñas se almacenan como hashes scrypt con sal. Los JWT usan HS256 y v
 - Al abrir la app móvil se valida el token guardado. Se vuelve a validar al regresar al primer plano y cada 60 segundos mientras está activa.
 - Un `401` de `/auth/me` elimina el token y explica que terminó la sesión. Al abrir la app o al iniciar sesión, errores de conexión, timeout o `5xx` conservan el token y muestran **Reintentar** sin habilitar pantallas privadas. Con la sesión ya abierta, si la revalidación (primer plano o cada 60 s) falla por red o `5xx`, la sesión sigue abierta y cada pantalla avisa la falta de conexión.
 - Una sesión antigua que solo contenía correo se retira.
-- Expo Router protege Hoy y `/publicaciones`. Cerrar sesión retira las rutas privadas del historial; Atrás no permite volver a ellas. Las pestañas existentes continúan dentro de Hoy.
-- No existe renovación automática ni lista de revocación: cerrar sesión elimina el token del dispositivo; una copia externa seguiría siendo válida hasta vencer. Cambiar la contraseña de laboratorio tampoco revoca JWT existentes.
+- Expo Router protege todas las pantallas de negocio y usa el parámetro `tab` para la barra inferior. Al salir, Atrás no permite volver a ellas.
+- Al salir se retira el token local. Una copia externa sigue siendo válida hasta vencer, salvo que se desactive la cuenta o se cambien sus credenciales. El cambio de contraseña o correo incrementa `version_sesion`.
 - Los registros de autenticación no incluyen contraseñas, cuerpos, tokens ni encabezados de autorización. Swagger muestra la respuesta del login para probarla manualmente; no la compartas en capturas.
 
 ## Pedidos, clientes y finanzas
@@ -93,8 +109,10 @@ Inicio, Pedidos, Clientes y Finanzas muestran datos reales de la API; ya no hay 
 
 - **Inicio:** entregas del día, lo que falta elaborar y las dos próximas entregas (incluidas las atrasadas).
 - **Pedidos:** pestañas *Activos*, *Hoy* e *Historial*; búsqueda por cliente, producto, sabor o código `DJ-` (no por teléfono: eso se busca en Clientes); deslizar hacia abajo recarga.
-- **Detalle del pedido** (tocar un pedido en Inicio o Pedidos): datos, saldo y fotos; registrar abonos, anular un pago con su motivo y cambiar el estado (pendiente → en proceso → listo → entregado, o cancelar). No deja entregar mientras quede saldo.
-- **Clientes:** lista alfabética con búsqueda por nombre o teléfono; el teléfono se muestra enmascarado.
+- **Detalle del pedido.** Se pueden editar los datos de un pedido activo, consultar sus fotos, cobrar y cambiar de estado. El total no puede quedar por debajo de lo cobrado. Si cambia el pedido mientras se edita, recarga el detalle. Cancelar conserva el historial.
+- **Eliminar.** Administración puede borrar un pedido activo que nunca haya recibido pagos, incluidos los anulados. Si está en proceso o listo, debe escribir el código. Al borrar se retiran sus fotos y se actualizan los avisos.
+- **Clientes.** Busca por teléfono o nombre, toca Nuevo cliente para crearlo sin encargo o Editar para modificarlo. Administración puede eliminarlo si nunca tuvo pedidos vinculados que sigan registrados. En esta pantalla y en Pedidos, Cargar más conserva los resultados previos.
+- **Reintentos.** Si se pierde la respuesta, vuelve a enviar los mismos datos. Se recupera la operación confirmada sin duplicar cliente, pedido o abono. Comprueba el historial antes de cambiar el importe. Si solo falta una foto, súbela desde el detalle.
 - **Finanzas:** cobrado en el mes, ingresos de los últimos seis meses y saldo por cobrar.
 - **Registrar pedido** (solo desde Pedidos): cliente existente o nuevo (nombre, teléfono y, si se quiere, ubicación y descripción), producto, fecha y hora de entrega, costo, abono con forma de pago, notas e imágenes. Valida con las mismas reglas que la API, muestra cada error en su campo y, al guardar, sube las imágenes, envía la notificación local y recarga las listas.
 - **Sin conexión:** si la API no responde, las listas y Finanzas muestran lo último guardado en el teléfono con la fecha y hora. Esa información se borra al cerrar sesión o si la sesión vence. Si la red se pierde con la app abierta, la sesión se mantiene y se puede seguir consultando lo guardado; al abrir la app sin red no se entra, porque primero hay que validar la sesión.
@@ -163,6 +181,8 @@ Comprobaciones manuales pendientes para un teléfono:
 
 ## Documentación
 
+- [Colección Postman](docs/pruebas/Dulce-Juliano.postman_collection.json) y [resultados reproducibles](docs/pruebas/resultados-entrega.md)
+- [Manual del programador](docs/manual-programador.md)
 - [Manual de implementación](docs/manual-de-implementacion.md)
 - [Plan y registro de pruebas](docs/pruebas/plan-de-pruebas-manuales.md)
 - [Revisión de rendimiento](docs/calidad/revision-de-rendimiento.md)

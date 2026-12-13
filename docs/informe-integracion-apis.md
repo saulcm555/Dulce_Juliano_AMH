@@ -69,3 +69,7 @@ npm run lint
 npm run typecheck
 npm run backend:test
 ```
+
+## Versión 4 de Android
+
+Los conteos anteriores pertenecen a revisiones previas. La [ejecución de entrega](pruebas/resultados-entrega.md) recoge las comprobaciones del código actual y el procedimiento para reproducir las pruebas HTTP con dos roles.
