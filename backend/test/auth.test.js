@@ -90,7 +90,7 @@ describe('autenticación HTTP real con SQLite', () => {
     assert.ok(!before.password_hash.includes(member.password));
     await seedMember(db, { ...member, nombre: 'Nombre actualizado' });
     const after = db.prepare('SELECT * FROM integrantes').get();
-    assert.notEqual(after.password_hash, before.password_hash);
+    assert.deepEqual(after, before);
     assert.equal(after.id, before.id);
     assert.equal(db.prepare('SELECT count(*) AS total FROM integrantes').get().total, 1);
     assert.equal((await login()).status, 200);
@@ -152,6 +152,9 @@ describe('edición de la cuenta', () => {
     assert.equal(respuesta.status, 200);
     const datos = await respuesta.json();
     assert.equal(datos.usuario.correo, 'nuevo@example.test');
+    const antes = db.prepare('SELECT * FROM integrantes').all();
+    assert.equal(await seedMember(db, member), false);
+    assert.deepEqual(db.prepare('SELECT * FROM integrantes').all(), antes);
     assert.equal((await profile(`Bearer ${token()}`)).status, 401);
     assert.equal((await profile(`Bearer ${datos.accessToken}`)).status, 200);
     assert.equal((await login()).status, 401);
@@ -166,7 +169,7 @@ describe('edición de la cuenta', () => {
     }
   });
   it('no permite tomar el correo de otra cuenta y conserva la propia', async () => {
-    await seedMember(db, { correo: 'ocupado@example.test', nombre: 'Otra cuenta', password: 'clave-adicional-123' });
+    db.exec("INSERT INTO integrantes (nombre,correo,password_hash) VALUES ('Otra', 'ocupado@example.test', 'inactivo')");
     assert.equal((await editar({ correo: 'ocupado@example.test', passwordActual: credentials.password })).status, 409);
     assert.equal((await login()).status, 200);
   });

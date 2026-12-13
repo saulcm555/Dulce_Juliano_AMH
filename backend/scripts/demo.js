@@ -17,9 +17,8 @@ const db = openDatabase(config.databasePath);
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 function cargarDemo() {
-  const integrante = db.prepare('SELECT id, nombre FROM integrantes WHERE correo = ?')
-    .get(process.env.LAB_EMAIL?.trim().toLowerCase() ?? '');
-  if (!integrante) throw new Error('No existe la cuenta de LAB_EMAIL. Ejecuta primero npm run setup.');
+  const integrante = db.prepare('SELECT id, nombre FROM integrantes ORDER BY id LIMIT 1').get();
+  if (!integrante) throw new Error('Ejecuta primero npm run setup.');
   if (db.prepare('SELECT count(*) AS total FROM clientes').get().total > 0) {
     console.log('La base ya tiene clientes; no se cargaron datos de demostración.');
     return;

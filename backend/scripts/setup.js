@@ -16,8 +16,8 @@ loadEnvFile(filename);
 const config = loadConfig();
 const db = openDatabase(config.databasePath);
 try {
-  await seedMember(db, { correo: process.env.LAB_EMAIL, nombre: process.env.LAB_NAME, password: process.env.LAB_PASSWORD });
-  console.log('Listo. Cuenta y clave de laboratorio: backend/.env (archivo privado; no se imprime).');
+  const creada = await seedMember(db, { correo: process.env.LAB_EMAIL, nombre: process.env.LAB_NAME, password: process.env.LAB_PASSWORD });
+  console.log(creada ? 'Cuenta inicial creada. Consulta backend/.env en privado.' : 'Se conservaron las cuentas existentes.');
   console.log('Siguiente paso: npm start. Swagger estará en http://localhost:3000/docs (o el PORT configurado).');
 } finally {
   db.close();

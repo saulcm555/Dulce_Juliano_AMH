@@ -78,3 +78,7 @@ backend/
 
 # Configuración cliente de Firebase requerida por Android (sin claves de servidor).
 !/google-services.json
+# Planes locales de la entrega final
+/PLAN_LOCAL_ENTREGA_FINAL.md
+/PENDIENTES_ENTREGA_FINAL.md
+/PLAN_DE_ACCION_DULCE_JULIANO.md

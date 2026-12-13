@@ -143,15 +143,17 @@ export function transaccion(db, operacion) {
   }
 }
 
-// Repetir el seed actualiza la misma cuenta sin duplicar el integrante.
+// Solo inicializa una base vacía. El perfil puede haber cambiado desde la instalación.
 export async function seedMember(db, { correo, nombre, password }) {
+  if (db.prepare('SELECT 1 FROM integrantes LIMIT 1').get()) return false;
   if (typeof correo !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim()) ||
       correo.length > 254 || typeof nombre !== 'string' || !nombre.trim() ||
       typeof password !== 'string' || password.length < 12 || password.length > 256) {
     throw new Error('Configura LAB_EMAIL, LAB_NAME y LAB_PASSWORD (12 a 256 caracteres) en backend/.env.');
   }
   const hash = await hashPassword(password);
-  db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash) VALUES (?, ?, ?)
-    ON CONFLICT(correo) DO UPDATE SET nombre = excluded.nombre, password_hash = excluded.password_hash`)
+  const alta = db.prepare(`INSERT INTO integrantes (nombre, correo, password_hash)
+    SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM integrantes)`)
     .run(nombre.trim(), correo.trim().toLowerCase(), hash);
+  return alta.changes === 1;
 }
