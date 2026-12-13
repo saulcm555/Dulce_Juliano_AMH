@@ -126,6 +126,7 @@ export const MIGRACIONES = [
    CREATE TRIGGER revision_anulacion AFTER UPDATE ON pagos BEGIN
      UPDATE pedidos SET revision=revision+1 WHERE id=NEW.pedido_id;
    END;`,
+  'CREATE TABLE archivos_pendientes (nombre TEXT PRIMARY KEY);',
 ];
 
 export function openDatabase(filename) {

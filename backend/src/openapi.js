@@ -275,6 +275,11 @@ export const openapi = {
       },
     },
     '/pedidos/{id}': {
+      delete: {
+        tags: ['Pedidos'], summary: 'Eliminar un pedido activo sin historial de pagos', ...privado, parameters: [revision],
+        responses: { 204: sinContenido, ...errores, ...noExiste, 403: error('Solo administración'),
+          409: error('Hay pagos, el pedido terminó o cambió desde la consulta') },
+      },
       parameters: [parametroId('id', 'Id del pedido')],
       get: { tags: ['Pedidos'], summary: 'Consultar un pedido con sus pagos', ...privado, responses: { 200: ok('Pedido', ref('DetallePedido')), ...errores, ...noExiste } },
       patch: {

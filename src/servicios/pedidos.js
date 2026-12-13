@@ -173,3 +173,7 @@ export function fuenteImagen(pedido, tipo, token) {
   const version = pedido.actualizadoEn ? `?v=${encodeURIComponent(pedido.actualizadoEn)}` : '';
   return { uri: `${API_URL}${ruta}${version}`, headers: { Authorization: `Bearer ${token}` } };
 }
+/** @param {number} id @param {number} revision @returns {Promise<void>} */
+export async function eliminarPedido(id, revision) {
+  await solicitarConSesion(`/pedidos/${segmento(id)}`, { metodo: 'DELETE', revision });
+}

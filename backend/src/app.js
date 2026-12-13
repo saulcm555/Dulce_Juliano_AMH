@@ -30,7 +30,7 @@ function crearServicios({ db, config, reloj }) {
     pedidos: crearServicioPedidos({ db, repositorio: repoPedidos, pagos, reloj }),
     pagos,
     imagenes: crearServicioImagenes({
-      pedidos: repoPedidos, almacenamiento: crearAlmacenamientoImagenes(config.imagenesPath), reloj,
+      db, pedidos: repoPedidos, almacenamiento: crearAlmacenamientoImagenes(config.imagenesPath), reloj,
     }),
     finanzas: crearServicioFinanzas({ db, pagos: repoPagos, offsetZonaHoraria: config.offsetZonaHoraria, reloj }),
   };
@@ -39,6 +39,7 @@ function crearServicios({ db, config, reloj }) {
 export async function createApp({ db, config, reloj }) {
   const app = express();
   const servicios = crearServicios({ db, config, reloj });
+  await servicios.imagenes.limpiarPendientes();
   app.disable('x-powered-by');
   // No se registran cuerpos, contraseñas, tokens ni encabezados.
   app.use(cors({ origin: config.corsOrigins.length ? config.corsOrigins : true, exposedHeaders: ['Location'] }));

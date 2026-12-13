@@ -67,3 +67,11 @@ describe('imágenes del pedido', () => {
     assert.equal(sinToken.status, 401);
   });
 });
+it('al eliminar un pedido retira las dos imágenes y no reutiliza su código', async () => {
+  await subir(PNG);
+  await subir(JPG, { tipo: 'comprobante' });
+  assert.equal((await entorno.api('DELETE','/pedidos/1')).status,204);
+  assert.deepEqual(archivosEnDisco(), []);
+  assert.equal((await entorno.api('GET','/pedidos/1')).status,404);
+  assert.equal((await entorno.crearPedido()).body.codigo,'DJ-1002');
+});

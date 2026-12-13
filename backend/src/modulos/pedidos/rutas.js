@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { idDeRuta, paginacion } from '../../http/validacion.js';
 import { validarFiltros } from './servicio.js';
 
-export function rutasPedidos({ pedidos, pagos }) {
+export function rutasPedidos({ pedidos, pagos, imagenes }) {
   const router = Router();
   const idPedido = (req) => idDeRuta(req.params.id, 'pedido');
 
@@ -21,6 +21,11 @@ export function rutasPedidos({ pedidos, pagos }) {
 
   router.get('/:id', (req, res) => res.json(pedidos.obtener(idPedido(req))));
   router.patch('/:id', (req, res) => res.json(pedidos.actualizar(idPedido(req), req.body, req.get('X-Revision'))));
+  router.delete('/:id', soloAdministracion, async (req, res) => {
+    pedidos.eliminar(idPedido(req), req.get('X-Revision'));
+    await imagenes.limpiarPendientes();
+    res.status(204).end();
+  });
   router.patch('/:id/estado', (req, res) => res.json(pedidos.cambiarEstado(idPedido(req), req.body)));
 
   router.get('/:id/pagos', (req, res) => res.json(pagos.listar(idPedido(req))));

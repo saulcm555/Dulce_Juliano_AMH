@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { NegocioProvider } from '../src/contexto/NegocioContext';
 import DetallePedidoScreen from '../src/screens/admin/DetallePedidoScreen';
 import { ErrorApi } from '../src/servicios/api';
-import { actualizarPedido, anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
+import { actualizarPedido, eliminarPedido, anularPago, cambiarEstadoPedido, obtenerPedido, registrarPago, subirImagen } from '../src/servicios/pedidos';
 import { obtenerFotoLocal } from '../src/servicios/fotosPedido';
 import { elegirImagen } from '../src/servicios/seleccionImagen';
 import { obtenerToken } from '../src/servicios/tokenSesion';
@@ -19,6 +19,7 @@ jest.mock('../src/servicios/pedidos', () => ({
   cambiarEstadoPedido: jest.fn(),
   anularPago: jest.fn(),
   actualizarPedido: jest.fn(),
+  eliminarPedido: jest.fn(),
   subirImagen: jest.fn(),
 }));
 jest.mock('../src/servicios/seleccionImagen', () => ({ elegirImagen: jest.fn() }));
@@ -271,4 +272,21 @@ test('la edición envía solo cambios y protege el importe cobrado', async () =>
   await fireEvent.changeText(screen.getByLabelText('Relleno (opcional)'), '');
   await fireEvent.press(screen.getByText('Guardar cambios'));
   expect(actualizarPedido).toHaveBeenCalledWith(1, { relleno: null }, 3);
+});
+test('exige el código para borrar un pedido que ya está en elaboración', async () => {
+  obtenerPedido.mockResolvedValue(pedido({ estado: 'en_proceso', pagos: [], montoPagado: 0 }));
+  await abrir();
+  await fireEvent.press(await screen.findByText('Eliminar pedido'));
+  const aceptar = screen.getByRole('button', { name: 'Eliminar definitivamente' });
+  expect(aceptar).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText(/Escribe el código/), 'DJ-1001');
+  await fireEvent.press(aceptar);
+  expect(eliminarPedido).toHaveBeenCalledWith(1, 3);
+});
+
+test('un anticipo anulado sigue bloqueando la eliminación', async () => {
+  obtenerPedido.mockResolvedValue(pedido({ pagos: [{ ...anticipo, anulacion: { motivo: 'Error', anuladoPor: { nombre: 'Ana' } } }], montoPagado: 0 }));
+  await abrir();
+  await screen.findByText('Editar pedido');
+  expect(screen.queryByText('Eliminar pedido')).toBeNull();
 });

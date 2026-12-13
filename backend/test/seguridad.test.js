@@ -9,7 +9,7 @@ afterEach(() => entorno.cerrar());
 // Rutas tal como aparecen en OpenAPI; para llamarlas se reemplazan los parámetros.
 const RUTAS_PRIVADAS = [
   ['GET', '/auth/me'], ['GET', '/clientes'], ['POST', '/clientes'], ['GET', '/clientes/{id}'], ['PATCH', '/clientes/{id}'],
-  ['DELETE', '/clientes/{id}'], ['GET', '/pedidos'], ['POST', '/pedidos'], ['GET', '/pedidos/{id}'], ['PATCH', '/pedidos/{id}'],
+  ['DELETE', '/clientes/{id}'], ['GET', '/pedidos'], ['POST', '/pedidos'], ['GET', '/pedidos/{id}'], ['DELETE', '/pedidos/{id}'], ['PATCH', '/pedidos/{id}'],
   ['PATCH', '/pedidos/{id}/estado'], ['GET', '/pedidos/{id}/pagos'], ['POST', '/pedidos/{id}/pagos'],
   ['POST', '/pedidos/{id}/pagos/{pagoId}/anulacion'], ['PUT', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/pedidos/{id}/imagenes/{tipo}'],
   ['DELETE', '/pedidos/{id}/imagenes/{tipo}'], ['GET', '/finanzas/resumen'],
@@ -80,7 +80,7 @@ describe('invitaciones y permisos', () => {
     assert.ok(opciones.token);
     const cliente = await entorno.crearCliente();
     assert.equal((await entorno.api('GET','/clientes/1',undefined,opciones)).body.id, cliente.id);
-    for (const [metodo, ruta] of [['DELETE','/clientes/1'],['DELETE','/pedidos/1/imagenes/referencia'],['POST','/pedidos/1/pagos/1/anulacion']]) {
+    for (const [metodo, ruta] of [['DELETE','/clientes/1'],['DELETE','/pedidos/1'],['DELETE','/pedidos/1/imagenes/referencia'],['POST','/pedidos/1/pagos/1/anulacion']]) {
       assert.equal((await entorno.api(metodo,ruta,undefined,opciones)).status,403);
     }
     assert.equal((await entorno.api('PATCH','/auth/me',{ rol:'admin' },opciones)).status,400);

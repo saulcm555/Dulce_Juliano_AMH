@@ -186,6 +186,16 @@ export function crearServicioPedidos({ db, repositorio, pagos, reloj = () => new
       return detalle(id);
     },
 
+    eliminar(id, revision) {
+      transaccion(db, () => {
+        const actual = obtenerFila(id);
+        comprobarRevision(actual, revision);
+        if (esFinal(actual.estado)) throw conflicto('Los pedidos finalizados se conservan en el historial.');
+        if (repositorio.tieneHistorial(id)) throw conflicto('El pedido tiene pagos registrados, incluso si se anularon.');
+        repositorio.eliminar(actual);
+      });
+    },
+
     cambiarEstado(id, cuerpo) {
       const { estado } = validar(cuerpo, { estado: enumeracion(ESTADOS_PEDIDO) });
       transaccion(db, () => {

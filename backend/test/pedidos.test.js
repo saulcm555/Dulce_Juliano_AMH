@@ -110,3 +110,28 @@ it('rechaza una edición desactualizada incluso si el reloj no avanzó', async (
   assert.equal((await editar()).status, 200);
   assert.equal((await editar()).status, 409);
 });
+it('conserva pedidos cancelados, cobros y pagos anulados', async () => {
+  const eliminar = (id) => entorno.api('DELETE', `/pedidos/${id}`);
+  await entorno.crearPedido({ anticipo: { monto: 20, metodo: 'efectivo' } });
+  assert.equal((await eliminar(1)).status,409);
+  assert.equal((await entorno.api('POST','/pedidos/1/pagos/1/anulacion',{ motivo:'Monto incorrecto' })).status,200);
+  assert.equal((await eliminar(1)).status,409);
+  await entorno.crearPedido();
+  await entorno.api('PATCH','/pedidos/2/estado',{ estado:'cancelado' });
+  assert.equal((await eliminar(2)).status,409);
+  assert.equal((await eliminar(999)).status,404);
+});
+
+it('si cobro y eliminación coinciden solo se confirma una operación', async () => {
+  await entorno.crearPedido();
+  const [cobro,borrado] = await Promise.all([
+    entorno.api('POST','/pedidos/1/pagos',{ monto:12, metodo:'efectivo' }),
+    entorno.api('DELETE','/pedidos/1'),
+  ]);
+  if (cobro.status === 201) {
+    assert.equal(borrado.status,409);
+    assert.equal((await entorno.api('GET','/pedidos/1')).body.saldoPendiente,33);
+  } else {
+    assert.deepEqual([cobro.status,borrado.status],[404,204]);
+  }
+});

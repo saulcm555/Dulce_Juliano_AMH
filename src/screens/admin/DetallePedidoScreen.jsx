@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
+import EliminarPedido from '../../components/EliminarPedido';
 import EditarPedido from '../../components/EditarPedido';
 import Boton from '../../components/Boton';
 import Campo from '../../components/Campo';
@@ -49,9 +50,10 @@ function confirmar(titulo, mensaje, textoAceptar, alAceptar) {
  * Detalle de un pedido: datos, saldo, fotos, historial de pagos, registrar abonos, anular pagos y
  * cambiar el estado. Los cambios usan las acciones de NegocioContext, así que al volver a las listas
  * ya están actualizadas.
- * @param {{ id: number }} props
+ * @param {{ id: number, alEliminar?: () => void }} props
  */
-export default function DetallePedidoScreen({ id }) {
+export default function DetallePedidoScreen({ id, alEliminar }) {
+  const administra = useSesion()?.usuario?.rol === 'admin';
   const consulta = usePedido(id);
   const [edicion, editar] = useState(null);
   const pedido = consulta.datos;
@@ -78,6 +80,9 @@ export default function DetallePedidoScreen({ id }) {
       {pedido && !esFinal(pedido.estado) ? <Boton texto="Editar pedido" variante="secundario" alPresionar={() => editar(pedido)} /> : null}
       {edicion ? <EditarPedido pedido={edicion} alCerrar={() => editar(null)} recargar={consulta.reintentar} /> : null}
       {pedido ? <Contenido pedido={pedido} token={token} /> : null}
+      {administra && pedido && !esFinal(pedido.estado) && !pedido.pagos.length ? (
+        <EliminarPedido pedido={pedido} alEliminar={alEliminar ?? consulta.reintentar} />
+      ) : null}
     </ScrollView>
   );
 }

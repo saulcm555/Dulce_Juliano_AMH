@@ -28,7 +28,7 @@ describe('base de datos', () => {
       assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACIONES.length);
       assert.equal(db.prepare('SELECT nombre FROM integrantes').get().nombre, 'Enny');
       const tablas = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((t) => t.name);
-      assert.deepEqual(tablas, ['clientes', 'integrantes', 'operaciones', 'pagos', 'pedidos', 'secuencias']);
+      assert.deepEqual(tablas, ['archivos_pendientes', 'clientes', 'integrantes', 'operaciones', 'pagos', 'pedidos', 'secuencias']);
       db.close();
       openDatabase(archivo).close(); // reabrir no vuelve a migrar
     } finally {
