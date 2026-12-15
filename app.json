@@ -11,7 +11,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "package": "ec.dulcejuliano.app",
       "adaptiveIcon": {
         "backgroundColor": "#FDF8F5",
