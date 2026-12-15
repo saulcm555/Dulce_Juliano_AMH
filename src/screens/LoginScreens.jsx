@@ -5,7 +5,7 @@ import Boton from '../components/Boton';
 import Campo from '../components/Campo';
 import { AMPLIACION_MAXIMA, colores, contenidoPantalla, espacio, tipografia } from '../tema';
 
-export default function LoginScreens({ onLogin, mensajeSesion = '', alRegistrarse = undefined }) {
+export default function LoginScreens({ onLogin, mensajeSesion = '', alRegistrarse = undefined, servidor = '', cambiarServidor = undefined }) {
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -78,6 +78,12 @@ export default function LoginScreens({ onLogin, mensajeSesion = '', alRegistrars
           {alRegistrarse ? (
             <Boton texto="Crear cuenta con invitación" variante="secundario" deshabilitado={cargando} alPresionar={alRegistrarse} />
           ) : null}
+          {servidor ? (
+            <>
+              <Text style={styles.servidor} selectable>{servidor}</Text>
+              <Boton texto="Cambiar servidor" icono="server-outline" variante="texto" deshabilitado={cargando} alPresionar={cambiarServidor} />
+            </>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -110,4 +116,5 @@ const styles = StyleSheet.create({
     ...tipografia.cuerpo,
     color: colores.peligro,
   },
+  servidor: { ...tipografia.apoyo, textAlign: 'center', color: colores.textoSuave },
 });

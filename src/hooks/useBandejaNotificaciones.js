@@ -1,10 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { API_URL, SERVIDOR_CONFIGURABLE } from '../config/api';
 import { BANDEJA_VACIA, generarAvisos, fusionarAvisos, borrarAvisos, restaurarAvisos } from '../utils/bandejaNotificaciones';
 
 /** Historial privado por cuenta; los borrados sobreviven a recargas y reinicios. */
 export function useBandejaNotificaciones(usuarioId, pedidos, ahora, revision) {
-  const clave = `@dulce_juliano/bandeja/${usuarioId}`;
+  const clave = SERVIDOR_CONFIGURABLE
+    ? `@dulce_juliano/bandeja/${API_URL}/${usuarioId}`
+    : `@dulce_juliano/bandeja/${usuarioId}`;
   const [estado, setEstado] = useState(null);
   const [error, setError] = useState('');
   const [origen, setOrigen] = useState({ pedidos: null, ahora: 0, cargando: true });

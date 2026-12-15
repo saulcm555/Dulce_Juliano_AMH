@@ -4,7 +4,7 @@ import { colores, espacio, tipografia } from '../tema';
 import Boton from './Boton';
 
 export default function EstadoSesion() {
-  const { estado, mensaje, validarSesion, cerrarSesion } = useSesion();
+  const { estado, mensaje, validarSesion, cerrarSesion, servidor, configurarServidor } = useSesion();
   const cargando = estado === 'cargando';
   return (
     <View style={styles.pantalla}>
@@ -12,6 +12,9 @@ export default function EstadoSesion() {
       <Text style={styles.mensaje} accessibilityRole={cargando ? 'text' : 'alert'}>
         {cargando ? 'Validando tu sesión…' : mensaje}
       </Text>
+      {estado === 'error' && configurarServidor && servidor ? (
+        <Text style={styles.mensaje}>Para cambiar de servidor, cierra la sesión y pulsa «Cambiar servidor» en el inicio de sesión.</Text>
+      ) : null}
       {!cargando && <Boton texto="Reintentar" icono="refresh" alPresionar={() => {
         void (estado === 'error-cierre' ? cerrarSesion() : validarSesion());
       }} />}
