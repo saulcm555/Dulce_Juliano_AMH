@@ -70,12 +70,36 @@ Con la API iniciada, `npm run backend:check` comprueba la cuenta y los endpoints
 
 ## Conexión desde el teléfono
 
+### APK con servidor configurable (Android, compilación 6)
+
+[Descargar el APK 6](https://expo.dev/artifacts/eas/eCPynl-1GV5I-yJC3nsUFB6gDLqHPlo202UeMs8fD0Y.apk) · [Guía de instalación y verificación](docs/build/guia-de-build-apk.md)
+
+Cada persona puede usar este APK con su propia copia del backend. Los datos y las cuentas pertenecen al servidor elegido. Para compartirlos, conecten los teléfonos a la misma API.
+
+1. En el PC con Node.js 22.14 o superior, abre una terminal en la raíz del proyecto. Para usar el APK solo se necesitan las dependencias del backend.
+
+   ```sh
+   npm run backend:install
+   npm run backend:setup
+   npm run backend:demo
+   npm run backend:start
+   ```
+
+2. Deja la terminal abierta. La línea **Red local** muestra la dirección. Si aparecen varias, usa la de la red que comparte el teléfono. En los siguientes arranques basta con `npm run backend:start`. La carga de datos ficticios con `backend:demo` es opcional.
+3. Abre el APK y, en **Configurar servidor**, escribe la IP del PC (puerto 3000 por defecto) o la dirección completa. Pulsa **Probar y guardar**. Se consultan `/health` y `/openapi.json` sin enviar credenciales. El teléfono recuerda el destino.
+4. Para el primer acceso, consulta `LAB_EMAIL` y `LAB_PASSWORD` en el `backend/.env` generado en ese PC. Si la cuenta ya cambió, usa los datos vigentes.
+5. Si cambia la IP, cierra sesión y pulsa **Cambiar servidor**. Una dirección incorrecta conserva la anterior. Al actualizar desde un APK con IP fija se vuelve a pedir el acceso.
+
+Usa HTTP únicamente con datos de prueba en una red privada de confianza. Desde otra red necesitas la dirección HTTPS de una API accesible. La app no publica el servidor en Internet.
+
+### Desarrollo con Metro
+
 1. Conecta el PC y el teléfono a la misma red. El backend escucha en `0.0.0.0:3000` y muestra sus URLs de red al arrancar.
 2. Abre `http://IP_DEL_PC:3000/health` en el navegador del teléfono. Debe mostrar `{"status":"ok"}`. Si no responde, revisa la IP, aislamiento de clientes de la Wi-Fi y el permiso de Node/puerto 3000 en el firewall de la red privada.
 3. Ejecuta `configurar:api` con esa IP y reinicia Expo. `localhost` en un teléfono apunta al propio teléfono.
 4. Comparte únicamente el origen de la API y la invitación por un canal privado. Conserva el archivo de entorno, la base, las claves y los tokens en el servidor.
 
-Para desarrollo, el script escribe `EXPO_PUBLIC_API_URL` en `.env`. Los valores públicos quedan en el paquete. El APK interno toma la dirección de `preview-local` en `eas.json`. Cambiarla requiere recompilar. Limita HTTP a una LAN de pruebas con datos ficticios. Para una API accesible fuera de ella, utiliza HTTPS y el perfil `preview`.
+El script escribe `EXPO_PUBLIC_API_URL` en `.env` para desarrollo. El perfil `preview-local` activa el selector del APK. El perfil `preview` se reserva para una URL HTTPS fija. Los valores públicos quedan en el paquete.
 
 ## Cambios sencillos
 

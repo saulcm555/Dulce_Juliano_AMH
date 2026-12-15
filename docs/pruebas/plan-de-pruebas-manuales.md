@@ -36,6 +36,8 @@ Usa una cuenta y datos de laboratorio. Anota la versión instalada, la fecha y l
 | M31 | Conflicto de edición | Dos sesiones abiertas | Abrir el mismo pedido y enviar dos cambios a partir de la misma revisión | El segundo cambio solicita recargar | | Pendiente | | | |
 | M32 | APK sin Metro | APK interno y API accesible | Instalar, comprobar versión y abrir sin Metro. Recorrer Hoy, Pedidos, Clientes y Finanzas | Arranque estable y consultas reales | | Pendiente | | | |
 | M33 | Permisos denegados | Android sin acceso concedido | Denegar cámara, galería y avisos. Cerrar sesión y volver a entrar | Explicación útil y login disponible | | Pendiente | | | |
+| M34 | Elección de servidor | APK 6 y una API del proyecto | Instalar, escribir la IP de la computadora y pulsar Probar y guardar. Cerrar y abrir la app | El login muestra el servidor elegido y conserva la dirección | Actualización desde el APK 4 en Android 11. Tras el reinicio conservó el puerto 3000 y se abrió Hoy con la cuenta de ensayo | Aprobada en emulador | 14/12/2026 | Prueba automatizada con ADB | Ninguna |
+| M35 | Cambio de servidor | Dos instancias independientes en el mismo PC | Cerrar sesión, elegir Cambiar servidor, probar la segunda API y luego un puerto sin servicio | El fallo conserva el último destino válido. La segunda instalación pide sus propias credenciales | Android 11 mostró Ensayo A en 3000, conservó 3101 tras fallar 3109 y mostró Ensayo B al ingresar en 3101 | Aprobada en emulador | 14/12/2026 | Prueba automatizada con ADB | Ninguna |
 
 Por ejecución anotar también el SHA, el identificador del APK, dispositivo, versión de Android, datos de ensayo y evidencia. Las [pruebas automáticas de la versión 4](resultados-entrega.md) se registran por separado.
 
