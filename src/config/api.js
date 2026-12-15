@@ -35,8 +35,17 @@ export function resolverUrlApi({ configurada, plataforma, ipExpo }) {
   return url.toString().replace(/\/+$/, '');
 }
 
-export const API_URL = resolverUrlApi({
+// En el APK de prácticas no hay destino predeterminado, ni siquiera al instalar
+// sobre una versión anterior. Los servicios leen el valor al iniciar cada petición.
+export const SERVIDOR_CONFIGURABLE = process.env.EXPO_PUBLIC_SERVIDOR_CONFIGURABLE === '1';
+export let API_URL = SERVIDOR_CONFIGURABLE ? '' : resolverUrlApi({
   configurada: process.env.EXPO_PUBLIC_API_URL,
   plataforma: Platform.OS,
   ipExpo: ipDelServidorExpo(Constants.expoConfig?.hostUri),
 });
+
+/** @param {string} direccion */
+export function usarServidor(direccion) {
+  if (!SERVIDOR_CONFIGURABLE) throw new Error('Esta versión usa un servidor fijo.');
+  API_URL = direccion;
+}

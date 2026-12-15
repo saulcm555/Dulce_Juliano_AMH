@@ -34,7 +34,7 @@ export default function Layout() {
 }
 
 export function Navegacion() {
-  const { estado } = useSesion();
+  const { estado, servidor } = useSesion();
   if (estado === 'cargando' || estado === 'error' || estado === 'error-cierre') return <EstadoSesion />;
   return (
     <Stack id="principal" screenOptions={BARRA}>
@@ -48,7 +48,9 @@ export function Navegacion() {
       </Stack.Protected>
       <Stack.Protected guard={estado === 'sin-sesion'}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
-        <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
+        <Stack.Protected guard={Boolean(servidor)}>
+          <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
+        </Stack.Protected>
       </Stack.Protected>
     </Stack>
   );

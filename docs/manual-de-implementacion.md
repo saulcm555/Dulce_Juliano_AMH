@@ -21,6 +21,7 @@ Las plantillas son .env.example y backend/.env.example. Git ignora ambos .env. E
 | Variable | Uso |
 |---|---|
 | EXPO_PUBLIC_API_URL | Origen de la API móvil. En preview, usar HTTPS accesible desde el teléfono. |
+| EXPO_PUBLIC_SERVIDOR_CONFIGURABLE | El perfil Android `preview-local` lo establece en `1`. Se elige la dirección al abrir la app. |
 | GOOGLE_SERVICES_JSON | Archivo opcional de Firebase para una futura integración de envío remoto. |
 | JWT_SECRET / TOKEN_TTL_SECONDS | Clave aleatoria privada de al menos 32 bytes y vigencia del token en segundos. |
 | HOST / PORT | Interfaz y puerto de escucha. Para LAN permite el acceso desde la red privada del equipo. |
@@ -45,7 +46,9 @@ npm run backend:setup
 
 Setup genera backend/.env si falta, crea el secreto y la contraseña, abre o migra SQLite y crea administración solo si la base está vacía. Al actualizar una instalación anterior hay que definir el código de invitación en el servidor para habilitar el alta. Lee la contraseña en el archivo privado. Conserva ese archivo al repetir la instalación. Para agregar datos ficticios en una base de desarrollo vacía, ejecuta `npm run backend:demo`.
 
-En la primera terminal ejecuta `npm run backend:start`. Abre http://localhost:3000/docs para Swagger y http://localhost:3000/health para salud. En la segunda ejecuta `npm run configurar:api -- telefono` y `npm start`. Usa la misma Wi-Fi y permite el puerto del backend en el firewall privado. Para elegir la IP indica el origen completo al script configurar:api. Usa `npm run configurar:api -- android` para el emulador. Reinicia Metro después de cambiar .env. Para las capacidades nativas valida el APK.
+En la primera terminal ejecuta `npm run backend:start`. Abre http://localhost:3000/docs para Swagger y http://localhost:3000/health para salud. Con el APK configurable usa **Configurar servidor** y copia la dirección de **Red local** que sea accesible desde el teléfono. Si utilizas el emulador de Android Studio con la API local en el puerto habitual, escribe `10.0.2.2`. El APK funciona sin Metro.
+
+Para desarrollo con Metro, usa una segunda terminal y ejecuta `npm run configurar:api -- telefono` y `npm start`. Usa la misma red privada y comprueba el acceso al puerto del backend. Para elegir la IP indica el origen completo al script configurar:api. Usa `npm run configurar:api -- android` para el emulador. Reinicia Metro después de cambiar .env.
 
 ## Verificación y distribución
 

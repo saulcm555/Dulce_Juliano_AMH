@@ -14,6 +14,8 @@ desde la cocina. Lo primero que se necesita saber es **qué se entrega, cuándo,
 
 ## Navegación
 
+En el APK configurable, el primer acceso pide la dirección del servidor antes de mostrar los campos de cuenta. La IP y «Probar y guardar» se sitúan antes de la ayuda para que queden a la vista al escribir. En Android, al ocultar el teclado o pasar a otra app, el campo suelta el foco y conserva el texto. El inicio de sesión muestra la dirección elegida y permite cambiarla después de salir.
+
 Cinco pestañas: Hoy, Pedidos, Clientes, Finanzas y Ajustes. La campana del encabezado abre Notificaciones (`/notificaciones`); Ajustes queda junto a Finanzas, donde se centralizan cuenta, permisos, recordatorios y cierre de sesión. Sobre ellas se abren el detalle
 de un pedido (`/pedido/[id]`), los feriados (`/publicaciones`) y el formulario de nuevo pedido (modal).
 No cambiar el orden, los nombres ni las rutas sin acordarlo.

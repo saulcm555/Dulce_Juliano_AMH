@@ -90,6 +90,7 @@ function errorDesdeRespuesta(status, cuerpo) {
  * }} [opciones]
  */
 export async function solicitar(ruta, opciones = {}) {
+  if (!API_URL) throw new ErrorApi('Configura el servidor antes de continuar.', 400);
   const { metodo = 'GET', token, cuerpo, formulario, consulta, tiempoLimiteMs = TIEMPO_LIMITE_MS } = opciones;
   const headers = /** @type {Record<string, string>} */ ({});
   if (opciones.revision) headers['X-Revision'] = String(opciones.revision);

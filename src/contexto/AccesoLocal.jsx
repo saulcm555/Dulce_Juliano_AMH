@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { solicitarConSesion } from '../servicios/sesionApi';
 import { AppState } from 'react-native';
+import { API_URL, SERVIDOR_CONFIGURABLE } from '../config/api';
+import { conectarServidor, restaurarServidor } from '../servicios/servidor';
 import { limpiarCache as limpiarConsultas, retirarSesionAntigua } from '../servicios/almacenamientoLocal';
 import { limpiarFotosDescargadas } from '../servicios/fotosPedido';
 import { autenticar, consultarPerfil } from '../servicios/autenticacion';
@@ -30,6 +32,7 @@ export function useSesion() {
 
 /** @param {{ children: import('react').ReactNode }} props */
 export function AccesoLocal({ children }) {
+  const [servidor, setServidor] = useState(API_URL);
   const [usuario, setUsuario] = useState(null);
   const [estado, setEstado] = useState('cargando');
   const [mensaje, setMensaje] = useState('');
@@ -41,13 +44,14 @@ export function AccesoLocal({ children }) {
     ocupado.current = true;
     const actual = generacion.current;
     try {
+      if (SERVIDOR_CONFIGURABLE && !API_URL) setServidor(await restaurarServidor());
       const antigua = await retirarSesionAntigua();
       const token = await obtenerToken();
       if (actual !== generacion.current) return;
       if (!silencioso) setEstado('cargando');
       if (!token) {
         // Sin sesión no debe quedar información del negocio guardada en el teléfono.
-        try { await limpiarDispositivo(false); }
+        try { await limpiarDispositivo(SERVIDOR_CONFIGURABLE); }
         catch {
           if (actual === generacion.current) {
             setEstado('error-cierre');
@@ -108,6 +112,19 @@ export function AccesoLocal({ children }) {
     }
   }, []);
 
+  const configurarServidor = async (entrada) => {
+    if (!SERVIDOR_CONFIGURABLE || estado !== 'sin-sesion' || ocupado.current) {
+      throw new Error('Cierra la sesión antes de cambiar de servidor.');
+    }
+    ocupado.current = true;
+    try {
+      setServidor(await conectarServidor(entrada));
+      setMensaje('');
+    } finally {
+      ocupado.current = false;
+    }
+  };
+
   const iniciarSesion = async (correo, password) => {
     if (ocupado.current) return;
     ocupado.current = true;
@@ -166,7 +183,8 @@ export function AccesoLocal({ children }) {
   }, [estado, validarSesion]);
 
   return (
-    <SesionContext.Provider value={{ usuario, estado, mensaje, iniciarSesion, cerrarSesion, validarSesion, actualizarCuenta }}>
+    <SesionContext.Provider value={{ usuario, estado, mensaje, iniciarSesion, cerrarSesion, validarSesion, actualizarCuenta,
+      servidor, configurarServidor: SERVIDOR_CONFIGURABLE ? configurarServidor : undefined }}>
       <CierreSesionContext.Provider value={cerrarSesion}>{children}</CierreSesionContext.Provider>
     </SesionContext.Provider>
   );

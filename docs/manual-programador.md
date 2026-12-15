@@ -37,7 +37,7 @@ flowchart TD
 | `src/servicios/` | Llamadas a la API, al almacenamiento y a capacidades nativas. Sin React. | `pedidos.js`, `almacenamientoLocal.js` |
 | `src/utils/` | Funciones puras: formatos, validación, filtros. Fáciles de probar. | `formato.js`, `formularioPedido.js` |
 | `src/entidades/` | Tipos JSDoc con la forma exacta que devuelve la API. | `Pedido`, `Cliente`, `Pago` |
-| `src/config/api.js` | Resuelve la URL de la API a partir de `EXPO_PUBLIC_API_URL`. | |
+| `src/config/api.js` | Resuelve la URL para desarrollo o perfil fijo. En la edición configurable comienza sin destino. | `API_URL`, `usarServidor` |
 
 ### Navegación
 
@@ -47,6 +47,8 @@ flowchart TD
 4. Al tocar un pedido en Inicio o Pedidos, App.js hace `router.push('/pedido/{id}')`. La ruta [`src/app/pedido/[id].jsx`](../src/app/pedido/%5Bid%5D.jsx) muestra [`DetallePedidoScreen`](../src/screens/admin/DetallePedidoScreen.jsx): datos, saldo, fotos, pagos (registrar abono y anular con motivo) y cambio de estado. Las reglas de esa pantalla (estados permitidos, validación del abono y del motivo) están en [`detallePedido.js`](../src/utils/detallePedido.js).
 
 ### Servicios de la API
+
+En `preview-local`, `servidor.js` verifica la salud y el contrato de la API sin iniciar sesión. Solo guarda el destino cuando ambas consultas son correctas. La validación de sesión recupera la dirección antes de leer el token. El token lleva su servidor en el almacenamiento seguro y la bandeja de notificaciones separa cuentas de distintos servidores. Para cambiar de servidor primero se cierra sesión y se retiran consultas, fotos en caché y credenciales locales. Los formularios de registro solo se habilitan con una dirección configurada.
 
 | Archivo | Uso |
 | --- | --- |
