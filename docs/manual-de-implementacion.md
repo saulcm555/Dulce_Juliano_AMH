@@ -46,7 +46,7 @@ npm run backend:setup
 
 Setup genera backend/.env si falta, crea el secreto y la contraseña, abre o migra SQLite y crea administración solo si la base está vacía. Al actualizar una instalación anterior hay que definir el código de invitación en el servidor para habilitar el alta. Lee la contraseña en el archivo privado. Conserva ese archivo al repetir la instalación. Para agregar datos ficticios en una base de desarrollo vacía, ejecuta `npm run backend:demo`.
 
-En la primera terminal ejecuta `npm run backend:start`. Abre http://localhost:3000/docs para Swagger y http://localhost:3000/health para salud. Con el APK 6 usa **Configurar servidor** y copia la dirección de **Red local** que sea accesible desde el teléfono. Si utilizas el emulador de Android Studio con la API local en el puerto habitual, escribe `10.0.2.2`. El APK funciona sin Metro.
+En la primera terminal ejecuta `npm run backend:start`. Abre http://localhost:3000/docs para Swagger y http://localhost:3000/health para salud. Con el APK configurable usa **Configurar servidor** y copia la dirección de **Red local** que sea accesible desde el teléfono. Si utilizas el emulador de Android Studio con la API local en el puerto habitual, escribe `10.0.2.2`. El APK funciona sin Metro.
 
 Para desarrollo con Metro, usa una segunda terminal y ejecuta `npm run configurar:api -- telefono` y `npm start`. Usa la misma red privada y comprueba el acceso al puerto del backend. Para elegir la IP indica el origen completo al script configurar:api. Usa `npm run configurar:api -- android` para el emulador. Reinicia Metro después de cambiar .env.
 

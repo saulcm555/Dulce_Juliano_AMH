@@ -4,14 +4,14 @@
 
 | Campo | Valor |
 |---|---|
-| Aplicación | Dulce Juliano 1.0.0 · código 6 · `ec.dulcejuliano.app` |
-| Código compilado | [17ea35e](https://github.com/saulcm555/Dulce_Juliano_AMH/commit/17ea35ebcb4f43225357234e15a549cb21901ce6) |
-| Compilación | [EAS Android · 14 de diciembre de 2026](https://expo.dev/accounts/jandryfs-team/projects/dulce-juliano-notificaciones/builds/2deaa408-a074-43fd-aaeb-100e1e3dbf02) |
+| Aplicación | Dulce Juliano 1.0.0 · código 7 · `ec.dulcejuliano.app` |
+| Código compilado | [3c60b20](https://github.com/saulcm555/Dulce_Juliano_AMH/commit/3c60b206fe7461a925570eeea3d70a4fd86ef01d) |
+| Compilación | [EAS Android · 14 de diciembre de 2026](https://expo.dev/accounts/jandryfs-team/projects/dulce-juliano-notificaciones/builds/e0efd61f-b4e2-4468-bb7c-eff335a25f22) |
 | Perfil | `preview-local`, distribución interna para pruebas con datos ficticios |
 | Servidor | Se elige en el teléfono al abrir la app. El servidor y su base SQLite se ejecutan en el equipo elegido. |
-| Descarga | [Dulce Juliano 1.0.0 (6) para Android](https://expo.dev/artifacts/eas/eCPynl-1GV5I-yJC3nsUFB6gDLqHPlo202UeMs8fD0Y.apk) · 96 759 204 bytes |
-| SHA-256 | `DD622E1CB4F5349E64C1085734BF0EE37388936E99616C2912DAEBC9999AC009` |
-| Firma | Verificada con `apksigner`, esquema v2, mismo firmante que la versión 4 |
+| Descarga | [Dulce Juliano 1.0.0 (7) para Android](https://expo.dev/artifacts/eas/ndYM4FeTOXw1EIJUffZ8z3DFPo-6lM1NBUSCsF1TuwM.apk) · 96 759 748 bytes |
+| SHA-256 | `167017BCC15394945BD42341C234B88F3DDC4B390F6D7C871488448423E93D94` |
+| Firma | Verificada con `apksigner`, esquema v2, mismo firmante que la versión 6 |
 | Plataforma | API mínima 24 y objetivo 36. Actividad inicial `ec.dulcejuliano.app.MainActivity` |
 
 El APK queda fuera de Git. El backend es compatible con el de la [entrega en main](https://github.com/saulcm555/Dulce_Juliano_AMH/tree/5fccaf8789fbe2493fbc42635fa5b725995de6b0).

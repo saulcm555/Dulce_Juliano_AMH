@@ -70,9 +70,9 @@ Con la API iniciada, `npm run backend:check` comprueba la cuenta y los endpoints
 
 ## Conexión desde el teléfono
 
-### APK con servidor configurable (Android, compilación 6)
+### APK con servidor configurable (Android, compilación 7)
 
-[Descargar el APK 6](https://expo.dev/artifacts/eas/eCPynl-1GV5I-yJC3nsUFB6gDLqHPlo202UeMs8fD0Y.apk) · [Guía de instalación y verificación](docs/build/guia-de-build-apk.md)
+[Descargar el APK 7](https://expo.dev/artifacts/eas/ndYM4FeTOXw1EIJUffZ8z3DFPo-6lM1NBUSCsF1TuwM.apk) · [Guía de instalación y verificación](docs/build/guia-de-build-apk.md)
 
 Cada persona puede usar este APK con su propia copia del backend. Los datos y las cuentas pertenecen al servidor elegido. Para compartirlos, conecten los teléfonos a la misma API.
 
